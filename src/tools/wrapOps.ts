@@ -17,7 +17,7 @@ function faceSlot(app: AppContext, label: string, get: () => FaceRef | null, set
     describe: () => (get() ? picked : empty),
     filled: () => !!get(),
     pick: { profiles: false, edges: false, planes: false, axes: false },
-    shows: () => shown,
+    shows: () => (get() ? shown : []),
     rejectHint,
     accept(hit) {
       if (hit.kind !== "face") return false;
@@ -129,6 +129,7 @@ export class ImprintOp extends FeatureOp<ImprintFeature> {
         ),
       ];
     }
+    this.undoKeeps = ["onto"];
   }
 
   protected hint(): string {
@@ -162,6 +163,9 @@ export class WrapOp extends FeatureOp<WrapFeature> {
         "Wrap goes on a round face (a cylinder)",
       ),
     ];
+    // (Undo inside the tool takes back the face tapped with the draft: left as it was, the slot still showed the
+    // face, and the step was saved on no face at all.)
+    this.undoKeeps = ["onto", "ownHeight"];
   }
 
   /** The height is still the one the tool chose (not typed yet). */
