@@ -1630,7 +1630,12 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
     // (Typing boxes are editable text, not inputs: an F, a 0, a minus or a plus typed into a note, the title or a
     // dimension's Distance zoomed the sheet instead, and Backspace there deleted what was picked on the sheet.)
     const into = e.target as HTMLElement;
-    if (into.closest?.("input, select, textarea") || into.isContentEditable) return;
+    if (into.closest?.("input, textarea, .dialog") || into.isContentEditable) return;
+    // The rest is the workspace's: the model's own keys behind it are not run from here (a letter opened a modelling
+    // tool behind the sheet, Delete with nothing picked on it deleted the bodies picked in the model). Undo, redo and
+    // save still are.
+    if (!((e.ctrlKey || e.metaKey) && /^[zys]$/i.test(e.key))) e.stopPropagation();
+    if (into.closest?.("select")) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();

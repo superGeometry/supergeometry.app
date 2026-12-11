@@ -317,4 +317,20 @@ check("the project as saved has every distance a number", !JSON.stringify(store.
   box.fire("keydown", { key: "Escape" });
   await settle(2);
 }
+
+// ---- The workspace's keys are its own: the model's shortcuts behind it are not run from here (a letter opened a
+// modelling tool behind the sheet, Delete with nothing picked on it deleted the bodies picked in the model). Undo,
+// redo and save are still the app's.
+{
+  check("the sheet is open, nothing picked, no tool on", !!sheetEl() && /Drag a dimension/.test(tree(sheet).find((x: any) => x.classList.contains("bim-dhint"))?.text() ?? ""));
+  for (const [k, extra, passed] of [["Delete", {}, false], ["Backspace", {}, false], ["e", {}, false], ["x", {}, false], ["a", { ctrlKey: true }, false], ["z", { ctrlKey: true }, true], ["Z", { ctrlKey: true, shiftKey: true }, true], ["y", { ctrlKey: true }, true], ["s", { metaKey: true }, true]] as [string, any, boolean][]) {
+    const e = key(k, extra);
+    check(`${extra.ctrlKey ? "Ctrl+" : extra.metaKey ? "Cmd+" : ""}${k} on the sheet: ${passed ? "passed on to the app" : "kept from the model behind"}`, e.stopped === !passed, e.stopped);
+  }
+  const onSelect = { closest: (s: string) => (s === "select" ? {} : null) };
+  const e = key("a", { target: onSelect });
+  check("a letter on a Properties list: kept from the model behind, left to the list", e.stopped && !e.prevented, e);
+  const inDialog = key("Escape", { target: { closest: (s: string) => (s.includes(".dialog") ? {} : null) } });
+  check("Escape in one of the workspace's windows: left to the window", !inDialog.stopped && !inDialog.prevented && !!sheetEl(), inDialog);
+}
 done();
