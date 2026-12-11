@@ -160,5 +160,18 @@ const camLog = () => {
   check("three fingers, one lifted: the other two still zoom the view", out.some((s) => s.startsWith("zoom") && parseFloat(s.slice(5)) < 1), out.join(", "));
 }
 
+// A wheel notch counted in lines (Firefox: 3 lines) zooms as far as one counted in pixels (100 px); a page as far as
+// the view's height in pixels.
+{
+  router();
+  const out = camLog();
+  const w = (deltaY: number, deltaMode: number) => fire("wheel", { clientX: 400, clientY: 300, deltaX: 0, deltaY, deltaMode, buttons: 0 });
+  w(100, 0);
+  w(3, 1);
+  w(1, 2);
+  w(600, 0);
+  check("a wheel notch in lines zooms as one in pixels, a page as its pixels", out[0] === out[1] && out[2] === out[3] && out[0] !== "zoom 1", out.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

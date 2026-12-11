@@ -492,7 +492,10 @@ export class InputRouter {
     if (e.ctrlKey || !isTrackpadPan(e)) {
       // Mouse wheel, or trackpad pinch (reported as ctrl+wheel).
       // (The wheel's way round is a setting; a trackpad's pinch is not a wheel.)
-      const factor = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : settings.value.wheelReverse ? -0.0015 : 0.0015));
+      // (A wheel that counts in lines - Firefox's - or in pages: the pixels a wheel that counts in pixels gives for the
+      // same turn, 100 a notch of 3 lines. Taken as pixels, a notch zoomed half a percent there.)
+      const px = e.deltaY * (e.deltaMode === 1 ? 100 / 3 : e.deltaMode === 2 ? this.view.height : 1);
+      const factor = Math.exp(px * (e.ctrlKey ? 0.01 : settings.value.wheelReverse ? -0.0015 : 0.0015));
       this.view.cam.zoom(factor, this.view.worldUnder(x, y));
     } else {
       this.view.cam.pan(-e.deltaX, -e.deltaY, this.view.height);
