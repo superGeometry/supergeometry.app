@@ -242,7 +242,9 @@ export function pathSlot(app: AppContext, get: () => PathRef | null, set: (p: Pa
       if (hit.kind === "edge") {
         const ref = edgeRefOf(app, hit);
         if (!ref) return false;
-        const edges: EdgeRef[] = p?.kind === "edges" ? [...p.edges, ref] : [ref];
+        // (Tapped again, it is left out, as a curve is: it was put in the path twice, and the sweep failed.)
+        const same = (e: EdgeRef) => JSON.stringify(e) === JSON.stringify(ref);
+        const edges: EdgeRef[] = p?.kind === "edges" ? (p.edges.some(same) ? p.edges.filter((e) => !same(e)) : [...p.edges, ref]) : [ref];
         set({ kind: "edges", edges });
         return true;
       }
