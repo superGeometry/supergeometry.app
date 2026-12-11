@@ -90,7 +90,7 @@ import { bossFault, bossOn, lipFault, lipOn, offsetFlat, ribFault, ribOn, snapFa
 import { meshFlatFaces, meshModel, meshParts, stlBadPoint, stlTriangles, type MeshModel, type MeshCylinder, type MeshFace, type MeshStandIn } from "./meshRound";
 import { holeFromLines } from "../doc/holeSizes";
 import { anchorOf, freeformFaces, meshViews, mergeRuns, straightRun as flatRun, viewEdge } from "./viewLines";
-import { entitiesWire, pathOf, regionFaces, regionHoleWires, regionWire, withFittedSplines } from "./sketchGeom";
+import { endToEnd, entitiesWire, pathOf, regionFaces, regionHoleWires, regionWire, withFittedSplines } from "./sketchGeom";
 import { stretchShape } from "./stretch";
 import { clearOf, facesNear, farFrom, meshMade } from "./nearFaces";
 import { imprint, onFace as linesOnFace, seenFrom, wrapOnto } from "./wrap";
@@ -6582,7 +6582,9 @@ function pathWire(path: PathRef, ctx: Ctx): Wire {
     return entitiesWire(sketch.entities, path.entities, sketch.plane);
   }
   const edges: Edge[] = path.edges.map((r) => resolveEdge(need(ctx.bodies, r.body), r));
-  return pathOf(edges);
+  // (In the order they run, whatever order they were tapped in: out of order, the path started part way round a
+  // loop and the sweep was refused, or a curve was left out of it without a word.)
+  return pathOf(endToEnd(edges));
 }
 
 /** The smallest radius any curve of the wire bends with (its corners between curves don't count; a straight wire: Infinity). */

@@ -216,7 +216,7 @@ export const PATH_GAP = "The path's curves don't join end to end - tap a curve a
  * built in list order - it stopped at the first gap, so a string swept over a
  * rounded saddle ended there (10 mm of a 650 mm path), with no error.
  */
-function endToEnd(edges: Edge[]): Edge[] {
+export function endToEnd(edges: Edge[]): Edge[] {
   if (edges.length < 3) return edges;
   const ends = edges.map((e) => [e.startPoint.toTuple(), e.endPoint.toTuple()] as Vec3[]);
   const size = Math.max(1, ...ends.flat().map((q) => Math.hypot(q[0], q[1], q[2])));
