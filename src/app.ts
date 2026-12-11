@@ -461,8 +461,10 @@ export class App implements AppContext {
     // (Its keys are its own while it is open: Escape closes it. They reached the model behind it instead - Delete
     // deleted the picked body - and Escape only let go of the pick.)
     const onKey = (e: KeyboardEvent) => {
+      if (!back.isConnected) return window.removeEventListener("keydown", onKey, true);
       if (e.key === "Escape") (e.preventDefault(), close());
-      e.stopPropagation();
+      // (Ctrl+S still saves the project, as with any window open.)
+      if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s")) e.stopPropagation();
     };
     const close = () => (back.remove(), window.removeEventListener("keydown", onKey, true));
     window.addEventListener("keydown", onKey, true);
@@ -2160,7 +2162,11 @@ export class App implements AppContext {
     if (target.tagName === "SELECT" && !e.ctrlKey && !e.metaKey && !e.altKey && ((e.key.length === 1 && !/^[0-9.,-]$/.test(e.key)) || /^(Arrow|Page|Home$|End$|Backspace$|Delete$)/.test(e.key))) return;
     // A window open over the model: no key acts on the model behind it. (A window of fields whose text was tapped
     // beside its boxes lost the keys to the model: Backspace there deleted the picked body.)
-    if (document.querySelector(".dialog-back")) return;
+    if (document.querySelector(".dialog-back")) {
+      // (Ctrl+S alone still saves the project: it went to the browser's own Save Page window.)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s") (e.preventDefault(), this.save());
+      return;
+    }
     // Help open: Escape is its own, it closes it (its listener) and nothing else. (It let go of the pick or closed the
     // tool under it as well.)
     if (e.key === "Escape" && this.help?.isOpen) return;
