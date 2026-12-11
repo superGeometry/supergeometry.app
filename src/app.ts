@@ -631,7 +631,9 @@ export class App implements AppContext {
 
   /** Thread the selected round face (a shank or a hole). */
   startThread(): void {
-    let s = this.selection[0];
+    // (The pick made last: with an edge picked, then a round face, the line is the face's - its first pick, the
+    // edge, was taken, and Thread said to tap a round face.)
+    let s = this.selection[this.selection.length - 1];
     // A round edge (a hole's rim): the round face of the same radius it bounds.
     if (s?.kind === "edge") {
       const body = this.view.body(s.body);
@@ -680,7 +682,8 @@ export class App implements AppContext {
 
   /** A hole, a boss or a snap fit: on the flat face picked, where it was tapped. */
   private startOnFace(what: "hole" | "boss" | "snap"): void {
-    const s = this.selection[0];
+    // (The face picked last, as the line is for: see startThread.)
+    const s = this.selection[this.selection.length - 1];
     const info = s?.kind === "face" ? this.view.body(s.body)?.faces[s.face] : undefined;
     const ref = s?.kind === "face" ? faceRefOf(this, s) : null;
     if (s?.kind !== "face" || !info?.plane || !ref) {
