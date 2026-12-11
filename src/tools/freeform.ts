@@ -23,7 +23,7 @@ import { applyPlan, archBridge, planeCage, roundWallCage, borderChains, cachedPl
 import { add, cross, dot, len, niceStep, norm, scale, sub, xDirFor } from "../geom";
 import type { PanelItem } from "../ui/ui";
 import { fmtLen } from "../units";
-import type { ToolPointer } from "../view/input";
+import { TAP_SLOP, type ToolPointer } from "../view/input";
 import { dotMaterial, planeMarkMaterial, PLANE_MARK_SIZE } from "../view/viewport";
 import { isCoarse } from "../device";
 import { DragTyping, type DragTypingTarget } from "./dragTyping";
@@ -2556,9 +2556,10 @@ export class FreeformTool implements Tool {
     const view = this.app.view;
     const g = this.gimbal;
     if (!g) return;
-    // (A hand's tremble on the dot is no drag of it.)
+    // (A hand's tremble on the dot is no drag of it: as far as a tap may roll elsewhere in the app, a finger's 10 px.
+    // At 4 for all, a finger's tap there to let go of the pick moved the dot instead.)
     const f = this.pivotFrom;
-    if (!this.pivotMoved && f && Math.hypot(p.x - f.x, p.y - f.y) < 4) return;
+    if (!this.pivotMoved && f && Math.hypot(p.x - f.x, p.y - f.y) < (TAP_SLOP[f.type] ?? 4)) return;
     this.pivotMoved = true;
     const hit = this.pickAt(p);
     const V = this.cage.verts;

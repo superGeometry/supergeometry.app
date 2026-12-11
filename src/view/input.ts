@@ -50,7 +50,7 @@ export interface PointerHandler {
 // (A pencil's tip slides on the glass as it lands, as a finger rolls: it has a finger's room - it had 6.)
 // (A pencil has more again, 14: its hard tip slides further on glass than a finger's pad rolls, and a tap made in
 // passing - the hand already on its way - was still taken for a drag now and then.)
-const TAP_SLOP = { mouse: 4, pen: 14, touch: 10 };
+export const TAP_SLOP = { mouse: 4, pen: 14, touch: 10 };
 /**
  * A tap that slipped: a pencil or a finger down and up again this quickly (ms), never further than this (px) from
  * where it landed, is a tap all the same - though it went past the room above and began to turn the view or draw a
