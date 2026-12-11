@@ -185,5 +185,21 @@ const camLog = () => {
   check("a held drag cancelled by the system is broken off, not dropped", log.join() === "drag,breakOff" && !r.dragging, log.join(", "));
 }
 
+// A palm resting on the screen before the pen lands: the pen's stroke is the tool's, and the palm lifted is no tap.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  const out = camLog();
+  r.handler = { down: (p: any) => (log.push(`down ${p.type}`), p.type === "pen"), drag: (p: any) => log.push(`drag ${p.type}`), up: (p: any) => log.push(`up ${p.type}`), tap: (p: any) => log.push(`tap ${p.type}`) };
+  fire("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 500, clientY: 500, timeStamp: 0 });
+  fire("pointerdown", { pointerId: 2, pointerType: "pen", clientX: 100, clientY: 100, timeStamp: 400 });
+  fire("pointermove", { pointerId: 2, pointerType: "pen", clientX: 150, clientY: 100, timeStamp: 450 });
+  fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 520, clientY: 500, timeStamp: 460 });
+  fire("pointerup", { pointerId: 2, pointerType: "pen", clientX: 150, clientY: 100, timeStamp: 500 });
+  fire("pointerup", { pointerId: 1, pointerType: "touch", clientX: 520, clientY: 500, timeStamp: 900 });
+  check("a palm resting, then a pen stroke: the stroke is the tool's, the view still", log.join() === "down touch,down pen,drag pen,up pen" && !out.length, `${log.join(", ")} | ${out.join(", ")}`);
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

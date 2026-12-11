@@ -164,7 +164,12 @@ export class InputRouter {
     const type = e.pointerType as ToolPointer["type"];
     // Palm rejection: while the pen touches the screen, ignore fingers.
     if (type === "touch" && this.penDown) return;
-    if (type === "pen") this.penDown = true;
+    if (type === "pen") {
+      this.penDown = true;
+      // A palm already resting when the pen lands: let go of it as if the system had taken it - the pen is what
+      // draws. (The pen was ignored: its stroke turned the view or drew a box, and the palm lifted was a tap.)
+      for (const q of [...this.pointers.values()]) if (q.type === "touch") this.onCancel({ pointerId: q.id, pointerType: "touch" } as PointerEvent);
+    }
     try {
       this.view.canvas.setPointerCapture(e.pointerId);
     } catch {
