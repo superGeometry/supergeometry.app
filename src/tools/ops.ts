@@ -624,7 +624,9 @@ export class ExtrudeOp extends FeatureOp<ExtrudeFeature> {
     const raw = d0 + axisDrag(this.app.view, add(this.frame.base, scale(this.frame.normal, d0)), this.frame.normal, from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
     this.typedInto("distance", "");
-    this.setDistance(stepFrom(raw, d0, step));
+    // (Total: the whole thickness shown is what lands on round steps - a 12.7 plate's top dragged said 26.7.)
+    const under = this.measure === "total" && this.thick ? this.thick.distance : 0;
+    this.setDistance(stepFrom(raw + under, d0 + under, step) - under);
     this.app.ui.setLabel(p.x, p.y, `${this.measure === "total" && this.thick ? "Total " : ""}${fmtLen(this.shown())}  · type a value`);
   }
 

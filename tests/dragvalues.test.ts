@@ -19,6 +19,7 @@ const any: any = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPri
 for (const k of ["document", "window", "localStorage", "navigator", "matchMedia", "requestAnimationFrame", "HTMLElement", "getComputedStyle", "self", "location"]) if (!(k in globalThis)) (globalThis as any)[k] = any;
 (globalThis as any).innerWidth ??= 1000;
 (globalThis as any).innerHeight ??= 800;
+(globalThis as any).MutationObserver ??= class { observe() {} disconnect() {} };
 
 const { check, done, extrude, rect, sketch, XY } = await import("./kit");
 const { regenerate } = await import("../src/kernel/engine");
@@ -203,6 +204,21 @@ async function extrudeDrag(d: number, cam: InstanceType<typeof CameraController>
   check("a hole 12.3 and 7.7 from two edges, its dot pressed beside the middle, dragged and back: where it was", Math.abs(back[0] - 12.3) < 1e-9 && Math.abs(back[1] - 7.7) < 1e-9, back);
   const moved = await hole([25]);
   check("dragged 25 px right: 4.55 mm further, 16.85 from the edge, 17 in whole mm (not 20, under the finger)", Math.abs(moved[0] - 17) < 1e-9, moved);
+}
+
+// ---- The top of a 12.7 plate pushed, measured as the Total thickness: the total shown lands on whole mm (it said
+// 26.7, 27.7 ...). 50 px up from the front is 13.6 mm: a total of 26.
+{
+  const B = sketch("B", XY(0), [rect("r", 0, 0, 40, 30)]);
+  const s = appWith([B, extrude("E", B, 12.7, "new")], camera(-90, 0, 300, [20, 15, 12]));
+  const top = (await s.build()).bodies[0].faces.find((f: any) => f.normal[2] > 0.99);
+  const t: any = new ExtrudeOp(s.app, { kind: "face", face: { body: "E", center: top.center, normal: top.normal, area: top.area } } as any);
+  s.open(t);
+  await s.settle();
+  const h = t.handle.grabPoint();
+  const label = s.drag(t, h, [h[0], h[1] - 50]);
+  check("a 12.7 plate's top pushed 50 px, Total: 26 mm in all, as its label says", Math.abs(t.feature.distance + 12.7 - 26) < 1e-9 && /^Total 26 mm/.test(label ?? ""), { d: t.feature.distance, label });
+  s.app.setTool(null);
 }
 
 done();
