@@ -1598,13 +1598,16 @@ export class FreeformTool implements Tool {
       ];
     if (l.kind === "shape") {
       const round = l.prim !== "box";
+      // A ring's tube at most half its diameter across, so it has its hole: thicker, the ring passed through itself
+      // (red, and Done refused) - a diameter typed under twice the thickness takes the thickness down with it.
+      const tube = (d: number, t: number) => (l.prim === "torus" ? Math.min(t, d * 0.5) : t);
       const out: PanelItem[] = [
-        { type: "number", label: round ? "Diameter" : "Width", value: l.size[0], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: round ? [v, v, l.prim === "sphere" ? v : l.size[2]] : [v, l.size[1], l.size[2]] }), this.frameSoon()) },
+        { type: "number", label: round ? "Diameter" : "Width", value: l.size[0], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: round ? [v, v, l.prim === "sphere" ? v : tube(v, l.size[2])] : [v, l.size[1], l.size[2]] }), l.prim === "torus" && this.app.ui.updatePanelValues([v, tube(v, l.size[2])]), this.frameSoon()) },
       ];
       if (l.prim === "box") out.push({ type: "number", label: "Depth", value: l.size[1], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: [l.size[0], v, l.size[2]] }), this.frameSoon()) });
       // A ring: how thick its tube is, and how many faces round the tube.
       if (l.prim === "torus") {
-        out.push({ type: "number", label: "Thickness", value: l.size[2], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: [l.size[0], l.size[1], Math.min(v, l.size[0] * 0.98)] }), this.frameSoon()) });
+        out.push({ type: "number", label: "Thickness", value: l.size[2], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: [l.size[0], l.size[1], tube(l.size[0], v)] }), this.frameSoon()) });
         out.push({ type: "slider", label: "Rows", value: l.rows, min: 2, max: 6, step: 1, onInput: (v) => this.setLive({ rows: v }) });
       } else if (l.prim !== "sphere") {
         out.push({ type: "number", label: "Height", value: l.size[2], kind: "length", min: 0.01, onInput: (v) => (this.setLive({ size: [l.size[0], l.size[1], v] }), this.frameSoon()) });
