@@ -3412,6 +3412,16 @@ export class FreeformTool implements Tool {
       if (this.addBase) return (this.stopAddPlane(), true);
       if (this.fillLoop || this.fillFaces) return (this.endFillPick(), true);
       if (this.symPicking) return (this.stopSymPick(), true);
+      // A shape being put in place (all of it picked): let go, where it is, to shape - as a tap does. (Its picks went
+      // and it stayed in placing, with only Select on the line.)
+      if (this.placing && this.picks.length) {
+        this.live = null;
+        this.placing = false;
+        this.picks = [];
+        this.selectionChanged();
+        this.app.ui.setHint("Now shape it: tap its points, edges or faces, then drag. The tick makes it a body.");
+        return true;
+      }
       if (this.picks.length) ((this.picks = []), this.selectionChanged());
       else this.cancel();
       return true;
