@@ -57,6 +57,8 @@ export class OffsetEdgeOp extends FeatureOp<SketchFeature> {
   private edges: EdgePick[] = [];
   private way: Way = lastWay;
   private face: FacePick | null = null;
+  /** The face tapped, by body and number (what Undo inside the tool puts back: see restored). */
+  private faceAt: { body: string; face: number } | null = null;
   private distance = 5;
   private typed = false;
   /** Why there's no line (the edge across the face, the line off it). */
@@ -80,6 +82,18 @@ export class OffsetEdgeOp extends FeatureOp<SketchFeature> {
     if (start) this.way = "single";
     this.setSlots();
     this.finishWhenPicked = false;
+    // (Undo inside the tool takes back the edges, the face, the way and the distance with the lines: left as they
+    // were, a distance taken back by Undo still showed the new value, and the line was made at the old one.)
+    this.undoKeeps = ["edges", "faceAt", "way", "distance", "typed"];
+  }
+
+  protected restored(): void {
+    const at = this.faceAt;
+    const body = at ? this.app.view.body(at.body) : undefined;
+    const plane = at ? body?.faces[at.face]?.plane : undefined;
+    this.face = at && body && plane ? { body, face: at.face, plane, sel: { kind: "face", body: at.body, face: at.face } } : null;
+    this.setSlots();
+    this.sync();
   }
 
   /** Single: the edges, then the face. Chain: the face only (its outline is the chain). */
@@ -147,6 +161,7 @@ export class OffsetEdgeOp extends FeatureOp<SketchFeature> {
     const plane = body?.faces[face]?.plane;
     if (!body || !plane) return false;
     this.face = { body, face, plane, sel: { kind: "face", body: id, face } };
+    this.faceAt = { body: id, face };
     const ref = faceRefOf(this.app, { body: id, face });
     if (ref) this.feature.attachedTo = ref;
     this.feature.plane = plane;
