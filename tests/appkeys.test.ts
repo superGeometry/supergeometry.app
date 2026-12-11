@@ -345,4 +345,12 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   press("Escape");
   check("Escape again lets go of the pick", app.selection.length === 0);
 }
+// Choosing the orbit centre: Escape stopped choosing and let go of the pick as well.
+{
+  pickB();
+  pivot.setChoosing(true);
+  press("Escape");
+  check("choosing the orbit centre, Escape: stops choosing, the pick stays", !pivot.choosing && app.selection.length === 1, app.selection);
+  h.pick([]);
+}
 done();

@@ -44,7 +44,12 @@ export class PivotButton {
       if (!this.choosing) return;
       this.cursor.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
     });
-    window.addEventListener("keydown", (e) => e.key === "Escape" && this.choosing && this.setChoosing(false));
+    // Escape while choosing: stops choosing, and that is all it does (it let go of the pick or closed the tool too).
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !this.choosing) return;
+      e.stopImmediatePropagation();
+      this.setChoosing(false);
+    });
     view.frameHooks.add(() => this.layout());
   }
 
