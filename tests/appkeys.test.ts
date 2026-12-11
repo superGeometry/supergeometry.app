@@ -353,4 +353,18 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("choosing the orbit centre, Escape: stops choosing, the pick stays", !pivot.choosing && app.selection.length === 1, app.selection);
   h.pick([]);
 }
+// A drop-down list with the focus: its own keys (a letter to find an item, the arrows, Backspace) stay with it; in a
+// sketch, T on a pattern's Between / Total list switched to Trim and Backspace deleted the picked curves.
+{
+  const seen: string[] = [];
+  const t = { key: (e: any) => (seen.push(e.key), true) };
+  h.app.setTool(t);
+  const list = make("select");
+  list.tagName = "SELECT";
+  for (const k of ["t", "B", " ", "ArrowDown", "Backspace", "Delete", "Home"]) press(k, { target: list });
+  check("letters, arrows, Space, Backspace and Delete on a list: not the tool's", seen.length === 0, seen);
+  for (const k of ["Enter", "Escape", "5"]) press(k, { target: list });
+  check("Enter, Escape and a number on a list: still the tool's", seen.join(" ") === "Enter Escape 5", seen);
+  h.app.setTool(null);
+}
 done();

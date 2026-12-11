@@ -2154,6 +2154,10 @@ export class App implements AppContext {
     }
     const target = e.target as HTMLElement;
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+    // A drop-down list keeps the keys it uses itself (a letter to find an item, the arrows, Space): in a sketch, T on
+    // a pattern's Between / Total list switched to Trim and Backspace there deleted the picked curves. Enter, Escape,
+    // a number and Ctrl keys still go on.
+    if (target.tagName === "SELECT" && !e.ctrlKey && !e.metaKey && !e.altKey && ((e.key.length === 1 && !/^[0-9.,-]$/.test(e.key)) || /^(Arrow|Page|Home$|End$|Backspace$|Delete$)/.test(e.key))) return;
     // A window open over the model: no key acts on the model behind it. (A window of fields whose text was tapped
     // beside its boxes lost the keys to the model: Backspace there deleted the picked body.)
     if (document.querySelector(".dialog-back")) return;
