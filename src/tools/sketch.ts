@@ -64,7 +64,7 @@ import { DragTyping } from "./dragTyping";
 import { DimWidget } from "./annotate";
 import { closedShape, edgeGaps, enclosing, gapCentre, gapThatWay } from "../sketch/edgeGaps";
 import { PatternBox } from "./patternBox";
-import { axisDrag, Handle } from "./handles";
+import { axisDrag, Handle, ringTurn } from "./handles";
 import { ExtrudeOp, LoftOp, RevolveOp, SweepOp } from "./ops";
 import { splitRegions } from "./select";
 import { CopyToggle, copyMode } from "./copyToggle";
@@ -3442,12 +3442,9 @@ export class SketchTool implements Tool {
     const step = niceStepOf(view.cam.worldPerPixel(view.height) * 4);
     const snap = (v: number) => (p.shift ? v : Math.round(v / step) * step);
     if (dr.part.kind === "ring") {
-      const c = view.toScreen(sketchToWorld(plane, dr.center));
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      const facing = dot(plane.normal, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      let deg = ((-(ang(p) - ang(dr.from)) * 180) / Math.PI) * facing;
-      deg = ((deg + 540) % 360) - 180;
+      const c = sketchToWorld(plane, dr.center).toArray() as Vec3;
+      if (!view.toScreen(c)) return;
+      const deg = ringTurn(view, c, plane.normal, dr.from, p);
       const snapped = p.shift ? deg : Math.round(deg / 5) * 5;
       this.applyGimbal([0, 0], (snapped * Math.PI) / 180);
       this.app.ui.setLabel(p.x, p.y, `${snapped}°  · type a value`);
