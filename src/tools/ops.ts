@@ -4313,6 +4313,10 @@ export class ThickenOp extends FeatureOp<ThickenFeature> {
   protected ready(): boolean {
     return Math.abs(this.feature.thickness) > 1e-6 && (this.surface || !!this.feature.faces?.length);
   }
+
+  protected whyNotReady(): string | null {
+    return Math.abs(this.feature.thickness) > 1e-6 ? null : "The thickness must be more or less than 0";
+  }
 }
 
 // ------------------------------------------------------------------ thread

@@ -169,6 +169,14 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
   protected ready(): boolean {
     return this.slots.every((s) => s.filled());
   }
+  /**
+   * Everything picked and still not ready: the value that stops it, said (null: nothing changed, the tool just closes).
+   * By default a size whose box takes only more than 0 that is 0 (a formula can give it).
+   */
+  protected whyNotReady(): string | null {
+    const bad = this.items().find((i) => i.type === "number" && (i.min ?? 0) > 0 && !(i.value > 0));
+    return bad?.type === "number" ? `${bad.label} must be more than 0` : null;
+  }
   /** Extra panel buttons. */
   protected actions(): ToolItem[] {
     return [];
@@ -696,8 +704,14 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     if (this.finished) return;
     if (!this.ready()) {
       const missing = this.slots.find((s) => !s.filled());
-      // Nothing left to pick means nothing changed: just close the tool.
-      if (!missing) return this.app.setTool(null);
+      // Nothing left to pick means nothing changed: just close the tool. A value it cannot be built with (a thickness
+      // of 0): said, and the tool stays open to change it. (It closed without a word.)
+      if (!missing) {
+        const why = this.whyNotReady();
+        if (!why) return this.app.setTool(null);
+        this.app.ui.toast(why);
+        return;
+      }
       this.app.ui.toast("Finish picking first: " + missing.label);
       return;
     }
