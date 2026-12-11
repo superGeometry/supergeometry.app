@@ -141,6 +141,10 @@ class Numpad {
         b.classList.remove("down");
         if (downId !== e.pointerId) return;
         downId = null;
+        // Slid off the key and let go there: no key. (A finger's touch stays with the key it pressed - its lift comes
+        // here wherever it is, and no leaving below - so the key was typed all the same.)
+        const r = b.getBoundingClientRect();
+        if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) return;
         this.press(k);
       });
       b.addEventListener("pointercancel", () => ((downId = null), b.classList.remove("down")));
