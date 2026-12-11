@@ -4005,6 +4005,11 @@ export class SketchTool implements Tool {
     this.addPoint(s.uv, count);
   }
 
+  /** Text placed, its box not focused yet: a letter typed now is the text's (see key), not a shortcut. */
+  get takesText(): boolean {
+    return this.kind === "text" && this.pts.length === 1;
+  }
+
   key(e: KeyboardEvent): boolean {
     if (e.ctrlKey || e.metaKey) return false;
     // Text placed, its box not focused yet (typed straight after the tap): the

@@ -367,4 +367,29 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Enter, Escape and a number on a list: still the tool's", seen.join(" ") === "Enter Escape 5", seen);
   h.app.setTool(null);
 }
+// Text typed straight after placing it in a sketch, with a shortcut set by hand: with Line given K, "Kettle" switched to
+// Line at the K and lost the l (Line's old key).
+{
+  const { customKeys } = await import("../src/ui/keymap");
+  const { SketchTool } = await import("../src/tools/sketch");
+  const box = make("span");
+  box.value = "";
+  box.setSelectionRange = () => {};
+  const find = g.document.querySelector;
+  g.document.querySelector = (sel: string) => (sel === "#panel .text-input" ? box : find(sel));
+  const ran: string[] = [];
+  app.ui.offered = () => [{ id: "line", label: "Line", run: () => ran.push("Line") }];
+  app.keyRunner = new KeyRunner(() => App.prototype.keyCommands.call(app), () => (h.tool instanceof SketchTool ? "sketch" : "model"));
+  const t: any = new SketchTool(app, { plane: kit.XY(), kind: "text" });
+  t.enter = t.exit = t.refreshPreview = () => {};
+  h.app.setTool(t);
+  t.pts = [[0, 0]];
+  customKeys.set("sketch:Line", "K");
+  for (const ch of "Kettle") press(ch);
+  check("Line given K, \"Kettle\" typed as a placed text: all of it is the text, no tool switched", box.value === "Kettle" && !ran.length && t.kind === "text", [box.value, ran]);
+  customKeys.set("sketch:Line", null);
+  g.document.querySelector = find;
+  app.ui.offered = () => [];
+  h.app.setTool(null);
+}
 done();
