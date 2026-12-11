@@ -35,7 +35,10 @@ const make = (tag: string): any => {
     dispatchEvent(ev: any) { for (const f of on[ev.type] ?? []) f(ev); return true; },
     fire(t: string, extra: any = {}) { for (const f of on[t] ?? []) f({ type: t, target: this, preventDefault() {}, stopPropagation() {}, ...extra }); },
     focus() {}, blur() {}, select() {}, setSelectionRange() {},
-    querySelector: () => null,
+    querySelector(sel: string): any {
+      for (const c of this.children) if (typeof c === "object" && (c.classList.contains(sel.slice(1)) || c.querySelector(sel))) return c.classList.contains(sel.slice(1)) ? c : c.querySelector(sel);
+      return null;
+    },
     querySelectorAll: () => [],
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10, right: 10, bottom: 10 }),
     getClientRects: () => [1],
@@ -47,6 +50,8 @@ g.window = { setTimeout, clearTimeout, innerWidth: 1400, innerHeight: 900, addEv
 g.matchMedia = () => ({ matches: false, addEventListener() {} });
 g.Event = class { constructor(public type: string) {} };
 g.HTMLInputElement = class {};
+g.innerWidth = 1400;
+g.innerHeight = 900;
 g.requestAnimationFrame = () => 0;
 const stored = new Map<string, string>();
 g.localStorage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v), removeItem: (k: string) => stored.delete(k) };
@@ -106,6 +111,27 @@ for (const [typed, ends] of [["370", true], ["-10", true], ["1e999", false], ["4
   const before = said.length;
   typeThenEnter((w as any).input, typed);
   check(`angle box "${typed}" then Enter: ${ends ? "finished" : "not finished, said why"}`, finished === ends && said.length === before + (ends ? 0 : 1), said.slice(before));
+}
+
+// ---- The value box a drag leaves by the pointer (tapped to type into)
+{
+  const { DragTyping } = await import("../src/tools/dragTyping");
+  const app: any = { ui: { toast: (w: string) => said.push(w), setLabel() {}, variableFactory: null }, view: { canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) } } };
+  for (const [typed, want, ends] of [["30", 30, true], ["30 mn", 30000, false], ["", null, false], ["3/0", 3, false]] as [string, number | null, boolean][]) {
+    let value: number | null = null;
+    let finished = false;
+    const d = new DragTyping(app);
+    d.box({ x: 10, y: 10 } as any, "5", { kind: "length", apply: (v) => (value = v), commit: () => (finished = true) });
+    const box = (d as any).boxInput;
+    const before = said.length;
+    typeThenEnter(box, typed);
+    check(
+      `drag's value box "${typed}" then Enter: ${ends ? `taken (${want} mm), finished` : "not finished, said why, the box still there"}`,
+      finished === ends && (ends ? Math.abs((value ?? NaN) - want!) < 1e-9 : said.length === before + 1 && (d as any).boxInput === box),
+      [value, finished, said.slice(before)],
+    );
+    d.hideBox();
+  }
 }
 
 // ---- A tool card's number field

@@ -100,6 +100,13 @@ export class DragTyping {
         e.stopPropagation();
         if (e.key === "Enter") {
           const t = this.boxTarget;
+          // A box left red (a typo, or emptied) is not finished with: the step kept the last value the box could read
+          // on the way ("25 m" on the way to "25 mn"). Said, and the box stays.
+          const text = input.value.trim();
+          if (t && evaluate(text, t.kind) === null) {
+            input.classList.add("invalid");
+            return this.app.ui.toast(text ? `"${text}" is not ${t.kind === "angle" ? "an angle" : t.kind === "length" ? "a size" : "a number"}: type a number, a formula or a variable` : "Type a value first");
+          }
           this.hideBox();
           t?.commit();
         }
