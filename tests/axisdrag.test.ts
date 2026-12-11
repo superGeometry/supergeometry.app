@@ -3,7 +3,7 @@
 // arrow points on screen and the value grows; drag away and it shrinks. At any
 // zoom (it used to flip when zoomed far out) and from any side.
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
-import { axisDrag } from "../src/tools/handles";
+import { axisDrag, ringTurn } from "../src/tools/handles";
 import type { Vec3 } from "../src/doc/types";
 
 const W = 400;
@@ -60,4 +60,25 @@ for (const dist of [30, 300, 20000]) {
   }
 }
 console.log(failed ? `${failed} wrong-way drags` : "ok   every arrow follows the finger, at every zoom");
-if (failed) process.exit(1);
+
+// A turn ring (the gimbals of Move, Move Face, a plane, a picture, Edit Freeform) dragged along itself turns as far
+// as the finger went round it, seen at a slant too: seen from 30 degrees above it turned half as far.
+let ringBad = 0;
+for (const [eye, axis] of [[[0, -1, 1], [0, 0, 1]], [[1, -1.7, 1], [0, 0, 1]], [[1, -1, -0.4], [0, 0, 1]], [[0.3, -1, 0.2], [0, -1, 0]], [[1, 0.5, 0.7], [1, 0, 0]]] as [Vec3, Vec3][]) {
+  const view = fakeView([eye[0] * 300, eye[1] * 300, eye[2] * 300], [0, 0, 0]);
+  const a = new Vector3(...axis);
+  const u = new Vector3(1, 0, 0).cross(a).lengthSq() > 0.1 ? new Vector3(1, 0, 0).cross(a).normalize() : new Vector3(0, 1, 0).cross(a).normalize();
+  const v = a.clone().cross(u);
+  const r = view.cam.worldPerPixel() * 90;
+  const at = (deg: number) => {
+    const t = (deg * Math.PI) / 180;
+    const s = view.toScreen(u.clone().multiplyScalar(r * Math.cos(t)).addScaledVector(v, r * Math.sin(t)))!;
+    return ptr(s[0], s[1]);
+  };
+  for (const [from, by] of [[10, 20], [100, -35], [200, 60], [300, 170]]) {
+    const got = ringTurn(view as never, [0, 0, 0], axis, at(from), at(from + by));
+    if (Math.abs(got - by) > 1e-6) ringBad++, console.log(`FAIL ring about ${axis} seen from ${eye}: turned ${by} from ${from}, got ${got.toFixed(3)}`);
+  }
+}
+console.log(ringBad ? `${ringBad} rings off the finger` : "ok   a turn ring follows the finger round, seen at a slant");
+if (failed || ringBad) process.exit(1);

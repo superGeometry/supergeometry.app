@@ -28,7 +28,7 @@ import { dotMaterial, planeMarkMaterial, PLANE_MARK_SIZE } from "../view/viewpor
 import { isCoarse } from "../device";
 import { DragTyping, type DragTypingTarget } from "./dragTyping";
 import { Gimbal, GIMBAL_AXES, SCALE_PARTS, type GimbalPart } from "./gimbal";
-import { axisDrag } from "./handles";
+import { axisDrag, ringTurn } from "./handles";
 import { gimbalFrame } from "./ops";
 import type { AppContext, Sel, Tool } from "./tool";
 
@@ -2539,12 +2539,8 @@ export class FreeformTool implements Tool {
       this.boxAt(p, fmtLen(len(dr.d)));
     } else if (part.kind === "ring") {
       const axis = this.axes[part.i];
-      const c = view.toScreen(dr.center);
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      const facing = dot(axis, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      let deg = ((-(ang(p) - ang(dr.from)) * 180) / Math.PI) * facing;
-      deg = ((deg + 540) % 360) - 180;
+      if (!view.toScreen(dr.center)) return;
+      const deg = ringTurn(view, dr.center, axis, dr.from, p);
       const total = p.shift ? deg : Math.round(deg);
       this.apply([0, 0, 0], total);
       this.boxAt(p, `${total}°`);

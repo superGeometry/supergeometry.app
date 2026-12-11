@@ -323,3 +323,37 @@ export function axisDrag(view: Viewport, origin: Vec3, dir: Vec3, from: ToolPoin
   const towardYou = dot3(d, eye) < 0 ? 1 : -1;
   return -dy * wpp * towardYou;
 }
+
+/**
+ * How far round `axis` (through `center`) the pointer has turned a ring from `from` to `to`, in degrees (-180 to
+ * 180): by the points under the pointer on the plane across the axis, so the ring's point under the finger stays
+ * under it seen at a slant too. (By the angle round the centre on screen, the ring turned half as far as the finger
+ * seen at 30 degrees.) Seen nearly edge on: by that angle on screen, the way the ring faces the eye.
+ */
+export function ringTurn(view: Viewport, center: Vec3, axis: Vec3, from: ToolPointer, to: ToolPointer): number {
+  const al = Math.hypot(axis[0], axis[1], axis[2]) || 1;
+  const a = new Vector3(axis[0] / al, axis[1] / al, axis[2] / al);
+  const c = new Vector3(...center);
+  const on = (p: ToolPointer): Vector3 | null => {
+    const r = view.pointerRay(p.x, p.y);
+    const d = new Vector3(...r.d);
+    const f = d.dot(a);
+    if (Math.abs(f) < 0.15) return null;
+    const o = new Vector3(...r.o);
+    const w = o.addScaledVector(d, c.clone().sub(o).dot(a) / f).sub(c);
+    return w.length() > 1e-12 ? w : null;
+  };
+  const u = on(from);
+  const v = on(to);
+  let deg: number;
+  if (u && v) deg = (Math.atan2(u.clone().cross(v).dot(a), u.dot(v)) * 180) / Math.PI;
+  else {
+    const s = view.toScreen(c);
+    if (!s) return 0;
+    const ang = (q: { x: number; y: number }) => Math.atan2(q.y - s[1], q.x - s[0]);
+    // Screen y points down, so a turn counter-clockwise on screen is a negative atan2 change.
+    const facing = new Vector3(...view.pointerRay(s[0], s[1]).d).dot(a) < 0 ? 1 : -1;
+    deg = ((-(ang(to) - ang(from)) * 180) / Math.PI) * facing;
+  }
+  return ((deg + 540) % 360) - 180;
+}

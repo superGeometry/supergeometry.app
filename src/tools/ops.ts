@@ -11,7 +11,7 @@ import { QuickActions } from "./quickActions";
 import { UNIT_MM, evaluate, fmtLen, units } from "../units";
 import type { ToolPointer } from "../view/input";
 import { FeatureOp, type Slot } from "./featureOp";
-import { axisDrag, Handle } from "./handles";
+import { axisDrag, Handle, ringTurn } from "./handles";
 import { axisSlot, chainThrough, curvesSlot, directionSlot, faceOfName, facesSlot, pathEmpty, pathSlot, planeSlot, pointSlot, sectionsSlot } from "./slots";
 import { drawnOnBody, edgeRefOf, edgesOfFace, faceIndexOf, faceRefOf, goneRefs, oppositeFace, sourceFrame, targetOf, type AppContext, type Sel } from "./tool";
 import { SketchTool } from "./sketch";
@@ -2371,13 +2371,8 @@ export class TransformOp extends FeatureOp<TransformFeature> {
       this.boxAt(p, fmtLen(len(sub(o.translate, dr.t0))));
     } else {
       const axis = this.axes[part.i];
-      const c = view.toScreen(dr.center);
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      // Screen y points down, so a visual counter-clockwise turn is a negative atan2 change.
-      const facing = dot(axis, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      let deg = (-(ang(p) - ang(dr.from)) * 180) / Math.PI * facing;
-      deg = ((deg + 540) % 360) - 180;
+      if (!view.toScreen(dr.center)) return;
+      const deg = ringTurn(view, dr.center, axis, dr.from, p);
       const total = p.shift ? dr.a0 + deg : Math.round((dr.a0 + deg) / 5) * 5;
       o.rotate = { origin: this.center, axis, angle: total };
       this.boxAt(p, `${Math.round(total * 10) / 10}°`);
@@ -2825,12 +2820,8 @@ export class MoveFaceOp extends FeatureOp<MoveFaceFeature> {
     } else if (part.kind === "ring") {
       // (A group turns about its own way, whichever way round the arrow along it points.)
       const axis = f.faces && f.axis ? norm(f.axis) : this.axes[part.i];
-      const c = view.toScreen(dr.center);
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      const facing = dot(axis, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      let deg = ((-(ang(p) - ang(dr.from)) * 180) / Math.PI) * facing;
-      deg = ((deg + 540) % 360) - 180;
+      if (!view.toScreen(dr.center)) return;
+      const deg = ringTurn(view, dr.center, axis, dr.from, p);
       const total = p.shift ? dr.a0 + deg : Math.round(dr.a0 + deg);
       f.rotate = { origin: this.center, axis, angle: total };
       this.boxAt(p, `${Math.round(total * 10) / 10}°`);
@@ -3643,11 +3634,8 @@ export class ImageOp extends FeatureOp<ImageFeature> {
     const view = this.app.view;
     const pl = { ...this.feature.plane, origin: dr.origin };
     if (dr.part.kind === "ring") {
-      const c = view.toScreen(dr.origin);
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      const facing = dot(pl.normal, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      const a = -(ang(p) - ang(dr.from)) * facing;
+      if (!view.toScreen(dr.origin)) return;
+      const a = (ringTurn(view, dr.origin, pl.normal, dr.from, p) * Math.PI) / 180;
       const y = cross(pl.normal, dr.xDir);
       this.feature.plane = { ...this.feature.plane, xDir: norm(add(scale(dr.xDir, Math.cos(a)), scale(y, Math.sin(a)))) };
     } else {
@@ -3842,13 +3830,8 @@ export class PlaneMoveOp extends FeatureOp<PlaneFeature> {
       this.boxAt(p, fmtLen(len(sub(this.moved, dr.t0))));
     } else {
       const axis = ax[part.i];
-      const c = view.toScreen(at);
-      if (!c) return;
-      const ang = (q: { x: number; y: number }) => Math.atan2(q.y - c[1], q.x - c[0]);
-      // Screen y points down, so a visual counter-clockwise turn is a negative atan2 change.
-      const facing = dot(axis, view.cam.viewDir().toArray() as Vec3) < 0 ? 1 : -1;
-      let deg = ((-(ang(p) - ang(dr.from)) * 180) / Math.PI) * facing;
-      deg = ((deg + 540) % 360) - 180;
+      if (!view.toScreen(at)) return;
+      const deg = ringTurn(view, at, axis, dr.from, p);
       const a0 = dr.turned?.angle ?? 0;
       this.turned = { axis, angle: p.shift ? a0 + deg : Math.round((a0 + deg) / 5) * 5 };
       this.boxAt(p, `${Math.round(this.turned.angle * 10) / 10}°`);
