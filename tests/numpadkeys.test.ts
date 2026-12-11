@@ -75,6 +75,15 @@ check("a key tapped, the finger rolling a little past its edge: typed (over the 
 key.dispatchEvent(ev("pointerdown", 120, 120));
 key.dispatchEvent(ev("pointerup", 121, 121));
 check("a key tapped again: typed after it", input.value === "77", input.value);
+// Pressed 2 px inside its edge, the thumb rolling 9 px, out past it by 7, as it lifts: a tap still, as on the model (it typed
+// nothing: let go 6 px past the edge and more is off the key).
+key.dispatchEvent(ev("pointerdown", 148, 120));
+key.dispatchEvent(ev("pointerup", 157, 121));
+check("a key tapped by its edge, the thumb rolling 9 px off it: typed", input.value === "777", input.value);
+// Pressed by the same edge and slid 12 px off: nothing.
+key.dispatchEvent(ev("pointerdown", 148, 120));
+key.dispatchEvent(ev("pointerup", 160, 120));
+check("a key pressed by its edge and slid 12 px off: nothing typed", input.value === "777", input.value);
 
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

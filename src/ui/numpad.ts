@@ -126,12 +126,14 @@ class Numpad {
       b.textContent = k;
       b.className = cls || (k === "↵" ? "np-enter" : k === "ƒx" ? "np-fx" : "");
       let downId: number | null = null;
+      let downAt = [0, 0];
       // Keep the focus where it is (and stop iOS from zooming, selecting or
       // sending the tap anywhere else).
       b.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         e.stopPropagation();
         downId = e.pointerId;
+        downAt = [e.clientX, e.clientY];
         b.classList.add("down");
       });
       b.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
@@ -143,8 +145,11 @@ class Numpad {
         downId = null;
         // Slid off the key and let go there: no key. (A finger's touch stays with the key it pressed - its lift comes
         // here wherever it is, and no leaving below - so the key was typed all the same.)
+        // (A finger rolling as it taps, pressed near the key's edge, still types it: as on the model, under 10 px from
+        // where it came down is a tap. It typed nothing, lifted 7 px past the edge of a phone's 40 px key.)
         const r = b.getBoundingClientRect();
-        if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) return;
+        const off = e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6;
+        if (off && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) >= 10) return;
         this.press(k);
       });
       b.addEventListener("pointercancel", () => ((downId = null), b.classList.remove("down")));
