@@ -6976,6 +6976,22 @@ export class SketchTool implements Tool {
       this.edit.refA = this.edit.refB = undefined;
       if (this.edit.picking === "refA" || this.edit.picking === "refB") this.edit.picking = undefined;
     }
+    // Turned or mirrored where they are: a tie on the moved curves alone that held before and no longer does - a line
+    // held level or upright, a line's or an ellipse's angle - is let go (an angle kept, at what it is now). (They were
+    // kept, and the next solve turned the curves back: an outline turned 30 degrees came back square to the axes, and
+    // another size.)
+    if (!keepOriginals && this.kind !== "scale") {
+      const moved = new Set(results.map((e) => e.id));
+      const now = [...base, ...results];
+      const tol = 1e-7 * Math.max(1, ...now.flatMap((e) => pointsOf(e).map((q) => Math.max(Math.abs(q.at[0]), Math.abs(q.at[1])))));
+      cons = cons.flatMap((c): SketchConstraint[] => {
+        const on = refsOf(c);
+        if (!on.length || !on.every((id) => moved.has(id)) || constraintError(now, [c]) <= constraintError(this.entities, [c]) + tol) return [c];
+        const e = c.type === "dim" && c.prop && c.curves?.length === 1 ? now.find((x) => x.id === c.curves![0]) : undefined;
+        const v = e ? sizeOfFn(e, c.prop!) : null;
+        return v !== null ? [{ ...c, value: v, expr: undefined }] : [];
+      });
+    }
     this.commit([...base, ...results], [...cons, ...links]);
     if (this.kind === "scale") {
       this.refreshRefDim();
