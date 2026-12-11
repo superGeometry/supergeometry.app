@@ -2889,6 +2889,34 @@ export class FreeformTool implements Tool {
     this.app.view.requestRender();
   }
 
+  /**
+   * A second finger came down (to turn or zoom the view): the drag begun on the gimbal or the picked faces is taken
+   * back, and nothing is tapped. (Let go as a drop, a press on the gimbal that had not moved yet picked or unpicked
+   * what lay under it, and one that had kept its half move as a change.)
+   */
+  breakOff(): void {
+    if (this.pivotDrag) {
+      this.pivotDrag = false;
+      this.pivotFrom = null;
+      this.pivotOn = null;
+      this.hovered = null;
+      this.app.ui.setLabel(0, 0, null);
+      this.gimbal?.setHot(null);
+      this.drawMarks();
+      return;
+    }
+    if (!this.dragging) return;
+    this.dragging = null;
+    this.typing.reset();
+    this.typing.hideBox();
+    this.app.ui.setLabel(0, 0, null);
+    this.gimbal?.setHot(null);
+    // (The press kept the shape as it was, as a step to undo: that is where it goes back to.)
+    const prev = this.past.pop();
+    if (prev) this.restore(prev);
+    this.placeGimbal();
+  }
+
   /** `keep`: the value box stays (let go of the drag); Enter typed into it finishes it, box and all. */
   up(_p?: ToolPointer, keep = true): void {
     if (this.pivotDrag) {
