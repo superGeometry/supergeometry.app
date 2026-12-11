@@ -173,5 +173,17 @@ const camLog = () => {
   check("a wheel notch in lines zooms as one in pixels, a page as its pixels", out[0] === out[1] && out[2] === out[3] && out[0] !== "zoom 1", out.join(", "));
 }
 
+// A drag a tool holds, taken by the system (pointercancel): broken off as for a second finger, not let go as a drop.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  r.handler = { down: () => true, drag: () => log.push("drag"), up: () => log.push("up"), breakOff: () => log.push("breakOff") };
+  fire("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 100, clientY: 100, timeStamp: 0 });
+  fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 150, clientY: 100, timeStamp: 50 });
+  fire("pointercancel", { pointerId: 1, pointerType: "touch", clientX: 150, clientY: 100, timeStamp: 60 });
+  check("a held drag cancelled by the system is broken off, not dropped", log.join() === "drag,breakOff" && !r.dragging, log.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

@@ -440,7 +440,12 @@ export class InputRouter {
     // (A finger of a pinch taken away is no tap of two fingers when the other lifts: that would be Undo.)
     if (t && this.many) this.many.moved = true;
     if (this.pointers.size === 0) {
-      if (this.mode === "captured" && t) this.handler.up?.(this.tp(t));
+      // (The system took the touch - a pulled-down notification, another app: the drag is broken off as for a second
+      // finger, nothing placed. It was let go where the finger was, a half-done move kept.)
+      if (this.mode === "captured" && t) {
+        if (this.handler.breakOff) this.handler.breakOff();
+        else this.handler.up?.(this.tp(t));
+      }
       if (this.mode === "box") this.boxOff();
       this.mode = "idle";
       this.many = null;
