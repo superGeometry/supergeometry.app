@@ -315,4 +315,25 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   back.remove();
   h.pick([]);
 }
+// The Technical Sheet open: Delete deleted the picked body behind it, X opened the command search over it.
+{
+  const { openSheet } = await import("../src/bim/sheet");
+  pickB();
+  void openSheet(app).catch(() => {});
+  await h.settle();
+  check("the Technical Sheet is open", !!body.querySelector(".bim-sheet"));
+  for (const k of ["Delete", "x", "s", "?"]) press(k);
+  press("a", { ctrlKey: true });
+  await h.settle();
+  check("keys under the Technical Sheet: the body is still there, nothing opened over it", bodies() === "B" && !body.querySelector(".cmd-search") && body.querySelectorAll(".dialog-back").length === 0, [bodies(), body.children.map((c: any) => c.className)]);
+  let saved = 0;
+  const save = app.save;
+  app.save = () => saved++;
+  press("s", { ctrlKey: true });
+  app.save = save;
+  check("Ctrl+S under the Technical Sheet still saves", saved === 1);
+  press("Escape");
+  check("Escape closes the Technical Sheet and leaves the pick", !body.querySelector(".bim-sheet") && app.selection.length === 1);
+  h.pick([]);
+}
 done();
