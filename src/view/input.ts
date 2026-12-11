@@ -337,7 +337,12 @@ export class InputRouter {
           return;
         }
         const s = this.pinchState();
-        if (!s || !this.lastPinch) return;
+        if (!s) return;
+        // (One of three fingers lifted: the two left go on from where they are. They did nothing until all were lifted.)
+        if (!this.lastPinch) {
+          this.lastPinch = s;
+          return;
+        }
         this.view.cam.pan(s.cx - this.lastPinch.cx, s.cy - this.lastPinch.cy, this.view.height);
         if (s.d > 0 && this.lastPinch.d > 0) {
           this.view.cam.zoom(this.lastPinch.d / s.d, this.view.worldUnder(s.cx, s.cy));

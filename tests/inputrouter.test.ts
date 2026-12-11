@@ -131,5 +131,34 @@ function router() {
   check("two fingers tapped together: a two-finger tap", taps === 2, `fingerTap(${taps})`);
 }
 
+/** The camera's calls written down (zoom factors to 4 places). */
+const camLog = () => {
+  const out: string[] = [];
+  Object.assign(cam, {
+    pan: (dx: number, dy: number) => (dx || dy) && out.push(`pan ${+dx.toFixed(2)},${+dy.toFixed(2)}`),
+    zoom: (f: number) => out.push(`zoom ${+f.toFixed(4)}`),
+    orbit: (dx: number, dy: number) => out.push(`orbit ${dx},${dy}`),
+  });
+  return out;
+};
+
+// Three fingers moving the view, one lifted: the two left still pinch and pan.
+{
+  router();
+  const out = camLog();
+  const t = (type: string, id: number, x: number, y: number, ms: number) => fire(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: y, timeStamp: ms });
+  t("pointerdown", 1, 100, 100, 0);
+  t("pointerdown", 2, 300, 100, 10);
+  t("pointerdown", 3, 200, 300, 20);
+  t("pointermove", 1, 80, 100, 100);
+  t("pointermove", 2, 320, 100, 110);
+  t("pointerup", 3, 200, 300, 200);
+  out.length = 0;
+  t("pointermove", 1, 60, 100, 300);
+  t("pointermove", 2, 340, 100, 310);
+  t("pointermove", 1, 40, 100, 320);
+  check("three fingers, one lifted: the other two still zoom the view", out.some((s) => s.startsWith("zoom") && parseFloat(s.slice(5)) < 1), out.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);
