@@ -208,7 +208,7 @@ const drag = async (a: [number, number], b: [number, number], o: { ann?: string;
   await settle(3);
 };
 const key = (k: string, extra: any = {}) => {
-  const e = { key: k, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, target: { closest: () => null }, preventDefault() {}, stopPropagation() { this.stopped = true; }, stopped: false, ...extra };
+  const e = { key: k, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, target: { closest: () => null }, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, stopped: false, prevented: false, ...extra };
   for (const f of winKeys()) f(e);
   return e;
 };
@@ -292,5 +292,29 @@ check("the project as saved has every distance a number", !JSON.stringify(store.
   store.undo();
   await rebuild();
   await settle(20);
+}
+
+// ---- Keys typed into the workspace's typing boxes (editable text, not inputs) are the box's: an F, a 0, a minus or a
+// plus zoomed the sheet instead, and Backspace deleted what was picked on the sheet.
+{
+  const inBox = { closest: () => null, isContentEditable: true, tagName: "SPAN" };
+  key("Escape");
+  await settle(2);
+  await tap(DS.toPaper(placed("front"), d0.a), { ann: d0.id });
+  const dims = opts().dims.length;
+  const bs = key("Backspace", { target: inBox });
+  await settle(2);
+  check("Backspace in the title box with a dimension picked: the dimension stays", opts().dims.length === dims && !bs.prevented, opts().dims.length);
+  key("Escape");
+  tool("Note");
+  await tap([300, 40]);
+  const box = tree(sheet).find((x: any) => x.classList.contains("bim-note-input"));
+  check("a note box is open", !!box);
+  for (const k of ["f", "F", "0", "-", "+", "="]) {
+    const e = key(k, { target: inBox });
+    check(`"${k}" typed into the note: the note's, not a zoom`, !e.prevented, e.prevented);
+  }
+  box.fire("keydown", { key: "Escape" });
+  await settle(2);
 }
 done();

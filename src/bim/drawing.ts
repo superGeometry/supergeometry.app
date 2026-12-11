@@ -1627,7 +1627,10 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest?.("input, select")) return;
+    // (Typing boxes are editable text, not inputs: an F, a 0, a minus or a plus typed into a note, the title or a
+    // dimension's Distance zoomed the sheet instead, and Backspace there deleted what was picked on the sheet.)
+    const into = e.target as HTMLElement;
+    if (into.closest?.("input, select, textarea") || into.isContentEditable) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
