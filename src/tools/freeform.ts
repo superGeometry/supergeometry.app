@@ -28,7 +28,7 @@ import { dotMaterial, planeMarkMaterial, PLANE_MARK_SIZE } from "../view/viewpor
 import { isCoarse } from "../device";
 import { DragTyping, type DragTypingTarget } from "./dragTyping";
 import { Gimbal, GIMBAL_AXES, SCALE_PARTS, type GimbalPart } from "./gimbal";
-import { axisDrag, ringTurn } from "./handles";
+import { axisDrag, axisFactor, ringTurn } from "./handles";
 import { gimbalFrame } from "./ops";
 import type { AppContext, Sel, Tool } from "./tool";
 
@@ -2517,7 +2517,7 @@ export class FreeformTool implements Tool {
     if (this.xform === "scale" && (part.kind === "axis" || part.kind === "center")) {
       const c = view.toScreen(dr.center);
       if (!c) return;
-      let f = part.kind === "axis" ? (dr.r0 + axisDrag(view, dr.center, this.axes[part.i], dr.from, p) / view.cam.worldPerPixel(view.height)) / dr.r0 : Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
+      let f = part.kind === "axis" ? axisFactor(view, dr.center, this.axes[part.i], dr.from, p, dr.r0) : Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
       f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
       this.scaleBy(part.kind === "axis" && !this.scaleUniform ? ([0, 1, 2].map((i) => (i === part.i ? f : 1)) as Vec3) : [f, f, f]);
       this.boxAt(p, `×${f.toFixed(2)}`);

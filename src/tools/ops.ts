@@ -11,7 +11,7 @@ import { QuickActions } from "./quickActions";
 import { UNIT_MM, evaluate, fmtLen, units } from "../units";
 import type { ToolPointer } from "../view/input";
 import { FeatureOp, type Slot } from "./featureOp";
-import { axisDrag, Handle, ringTurn } from "./handles";
+import { axisDrag, axisFactor, Handle, ringTurn } from "./handles";
 import { axisSlot, chainThrough, curvesSlot, directionSlot, faceOfName, facesSlot, pathEmpty, pathSlot, planeSlot, pointSlot, sectionsSlot } from "./slots";
 import { drawnOnBody, edgeRefOf, edgesOfFace, faceIndexOf, faceRefOf, goneRefs, oppositeFace, sourceFrame, targetOf, type AppContext, type Sel } from "./tool";
 import { SketchTool } from "./sketch";
@@ -3008,10 +3008,8 @@ export class ScaleOp extends FeatureOp<TransformFeature> {
     if (!c) return;
     let f: number;
     if (dr.part.kind === "axis") {
-      // Along the axis on screen: how far the handle has been pulled out or pushed in.
-      const pxPerUnit = view.cam.worldPerPixel(view.height);
-      const along = axisDrag(view, this.gimbal.origin, GIMBAL_AXES[dr.part.i], dr.from, p) / pxPerUnit;
-      f = (dr.r0 + along) / dr.r0;
+      // Along the axis: how far the handle has been pulled out or pushed in.
+      f = axisFactor(view, this.gimbal.origin, GIMBAL_AXES[dr.part.i], dr.from, p, dr.r0);
     } else f = Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     const k = [...dr.k0] as Vec3;
@@ -3263,7 +3261,7 @@ export class ScaleEdgeOp extends FeatureOp<MoveFaceFeature> {
     this.typing.track(p);
     if (this.typing.active) return;
     const view = this.app.view;
-    let f = (dr.r0 + axisDrag(view, this.gimbal.origin, this.axis, dr.from, p) / view.cam.worldPerPixel(view.height)) / dr.r0;
+    let f = axisFactor(view, this.gimbal.origin, this.axis, dr.from, p, dr.r0);
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     this.setExpr("scale", null);
     this.setFactor(dragFactor(dr.k0, f, p.shift));
@@ -3371,7 +3369,7 @@ export class ScaleFaceOp extends FeatureOp<ScaleFaceFeature> {
     const c = view.toScreen(this.gimbal.origin);
     if (!c) return;
     let f: number;
-    if (dr.part.kind === "axis") f = (dr.r0 + axisDrag(view, this.gimbal.origin, this.axes[dr.part.i], dr.from, p) / view.cam.worldPerPixel(view.height)) / dr.r0;
+    if (dr.part.kind === "axis") f = axisFactor(view, this.gimbal.origin, this.axes[dr.part.i], dr.from, p, dr.r0);
     else f = Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     const k: [number, number] = [...dr.k0];

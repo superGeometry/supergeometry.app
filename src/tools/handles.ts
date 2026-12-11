@@ -325,6 +325,20 @@ export function axisDrag(view: Viewport, origin: Vec3, dir: Vec3, from: ToolPoin
 }
 
 /**
+ * The factor a scale handle along `dir` out of `origin` is pulled to, from `from` to `to`: the point of the axis under
+ * the finger stays under it (factor 1 where it was taken). (By the pixels along the axis over the press's pixels from
+ * the centre, an axis seen at a slant scaled up to twice as fast as the finger went.) `r0px`: the press's distance
+ * from the centre on screen, for a press (almost) on the centre.
+ */
+export function axisFactor(view: Viewport, origin: Vec3, dir: Vec3, from: ToolPointer, to: ToolPointer, r0px: number): number {
+  const wpp = view.cam.worldPerPixel(view.height);
+  const c = view.toScreen(new Vector3(...origin));
+  const reach = c ? axisDrag(view, origin, dir, { ...from, x: c[0], y: c[1] }, from) : 0;
+  const d = axisDrag(view, origin, dir, from, to);
+  return reach > wpp * 8 ? (reach + d) / reach : (r0px + d / wpp) / r0px;
+}
+
+/**
  * How far round `axis` (through `center`) the pointer has turned a ring from `from` to `to`, in degrees (-180 to
  * 180): by the points under the pointer on the plane across the axis, so the ring's point under the finger stays
  * under it seen at a slant too. (By the angle round the centre on screen, the ring turned half as far as the finger

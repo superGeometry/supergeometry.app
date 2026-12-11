@@ -3,7 +3,7 @@
 // arrow points on screen and the value grows; drag away and it shrinks. At any
 // zoom (it used to flip when zoomed far out) and from any side.
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
-import { axisDrag, ringTurn } from "../src/tools/handles";
+import { axisDrag, axisFactor, ringTurn } from "../src/tools/handles";
 import type { Vec3 } from "../src/doc/types";
 
 const W = 400;
@@ -81,4 +81,31 @@ for (const [eye, axis] of [[[0, -1, 1], [0, 0, 1]], [[1, -1.7, 1], [0, 0, 1]], [
   }
 }
 console.log(ringBad ? `${ringBad} rings off the finger` : "ok   a turn ring follows the finger round, seen at a slant");
-if (failed || ringBad) process.exit(1);
+
+// A scale handle (Scale, Scale Edge, Scale Face, Edit Freeform) pulled out along its axis: the point taken stays under
+// the finger: pressed 50 px from the centre on screen and pulled to 75, the factor is how much further out along the
+// axis the point under 75 px is than the one under 50 (x1.5 seen flat; seen 45 degrees round, it was x1.61 for x1.47).
+let scaleBad = 0;
+for (const eye of [[0, -1, 0.3], [1, -1, 0.3], [1.7, -1, 0.5], [0.4, -1, -0.8]] as Vec3[]) {
+  const view = fakeView([eye[0] * 300, eye[1] * 300, eye[2] * 300], [0, 0, 0]);
+  const c = view.toScreen(new Vector3())!;
+  const tip = view.toScreen(new Vector3(view.cam.worldPerPixel() * 60, 0, 0))!;
+  const l = Math.hypot(tip[0] - c[0], tip[1] - c[1]);
+  const at = (px: number) => ptr(c[0] + ((tip[0] - c[0]) / l) * px, c[1] + ((tip[1] - c[1]) / l) * px);
+  const f = axisFactor(view as never, [0, 0, 0], [1, 0, 0], at(50), at(75), 50);
+  // (The point of the axis that many pixels out, found by halving.)
+  const out = (px: number) => {
+    let lo = 0;
+    let hi = view.cam.worldPerPixel() * 1000;
+    for (let i = 0; i < 80; i++) {
+      const m = (lo + hi) / 2;
+      const q = view.toScreen(new Vector3(m, 0, 0))!;
+      if (Math.hypot(q[0] - c[0], q[1] - c[1]) < px) lo = m;
+      else hi = m;
+    }
+    return lo;
+  };
+  if (Math.abs(f - out(75) / out(50)) > 1e-6) scaleBad++, console.log(`FAIL scale handle seen from ${eye}: x${f.toFixed(3)}`);
+}
+console.log(scaleBad ? `${scaleBad} scale handles off the finger` : "ok   a scale handle pulled out keeps the point taken under the finger");
+if (failed || ringBad || scaleBad) process.exit(1);
