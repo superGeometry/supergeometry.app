@@ -3919,7 +3919,13 @@ export class SplitOp extends FeatureOp<SplitFeature> {
     const f = this.feature;
     const first = planeSlot(app, "Split with", () => this.plane, (p) => ((this.plane = p), (f.plane = p), (f.noPlane = undefined)));
     // More planes at once (a body cut in slices).
-    const more = planeSlot(app, "More planes", () => f.planes?.at(-1) ?? null, (p) => (f.planes = [...(f.planes ?? []), p]));
+    // A plane tapped again comes out, as a face tapped again comes out of Shell (only Undo took one out).
+    const same = (a: PlaneDef, b: PlaneDef) => Math.abs(dot(norm(a.normal), norm(b.normal))) > 1 - 1e-9 && Math.abs(dot(sub(b.origin, a.origin), norm(a.normal))) < 1e-6;
+    const more = planeSlot(app, "More planes", () => f.planes?.at(-1) ?? null, (p) => {
+      const had = f.planes ?? [];
+      const rest = had.filter((q) => !same(q, p));
+      f.planes = rest.length < had.length ? (rest.length ? rest : undefined) : [...had, p];
+    });
     const own = (b: string) => b === f.id || b.startsWith(`${f.id}:`);
     const tools: Slot = {
       label: "Split with bodies",
