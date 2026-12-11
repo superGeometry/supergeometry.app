@@ -315,12 +315,20 @@ export function facesSlot(app: AppContext, label: string, get: () => FaceRef[], 
       const ref = faceRefOf(app, hit);
       if (!ref) return false;
       const i = picked.findIndex((s) => s.kind === "face" && s.body === hit.body && s.face === hit.face);
-      if (i >= 0) {
-        picked.splice(i, 1);
-        set(get().filter((_, k) => k !== i));
-      } else {
-        picked.push({ kind: "face", body: hit.body, face: hit.face });
-        set([...get(), ref]);
+      // A face in the list already, tapped again, comes out of it - told by where it is, as the tool keeps it. (By its
+      // place in the taps made here, the faces the tool was opened with not counted: the wrong face came out, and one
+      // it was opened with was put in a second time.)
+      const before = get();
+      set([...before, ref]);
+      const after = get();
+      if (after.length > before.length) {
+        const added = after[after.length - 1];
+        const near = Math.max(1, Math.sqrt(added.area ?? 1)) * 1e-5;
+        const j = after.slice(0, -1).findIndex((r) => r.body === added.body && dot(r.normal, added.normal) > 0.9999 && len(sub(r.center, added.center)) < near);
+        if (j >= 0) {
+          set(after.filter((_, k) => k !== j && k !== after.length - 1));
+          if (i >= 0) picked.splice(i, 1);
+        } else if (i < 0) picked.push({ kind: "face", body: hit.body, face: hit.face });
       }
       return true;
     },
