@@ -317,17 +317,39 @@ export abstract class PlacedOp<F extends Feature & OnFace> extends FeatureOp<F> 
     this.app.setHover(null);
   }
 
+  /**
+   * Where the dot was taken: the press's point on the face, the way from there to the dot, and the place as it was.
+   * (The dot jumped to the finger, up to its grab reach away, and a press let go where it was put a hole typed 12.3
+   * from an edge at 15.)
+   */
+  private grip: { from: Vec3; off: Vec3; was: Pick<OnFace, "at" | "from" | "centered" | "around"> } | null = null;
+
   down(p: ToolPointer): boolean {
     if (!this.handle?.hit(p)) return false;
     this.dragging = true;
+    const q = this.pointOn(p);
+    const f = this.placed;
+    this.grip = q ? { from: q, off: sub(this.at, q), was: structuredClone({ at: f.at, from: f.from, centered: f.centered, around: f.around }) } : null;
     return true;
   }
 
   drag(p: ToolPointer): void {
     if (!this.dragging) return;
-    const at = this.pointOn(p);
-    if (!at) return;
-    this.place(at, this.catchAt(p), niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4));
+    const q = this.pointOn(p);
+    if (!q) return;
+    const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
+    const g = this.grip;
+    // Within half a step of where it was taken: where it was, as it was.
+    if (g && len(sub(q, g.from)) < step / 2) {
+      const f = this.placed as unknown as Record<string, unknown>;
+      for (const [k, v] of Object.entries(structuredClone(g.was))) {
+        if (v === undefined) delete f[k];
+        else f[k] = v;
+      }
+      this.actual = null;
+      this.caught = null;
+      this.edges2 = this.nearest(this.placed.at);
+    } else this.place(g ? add(q, g.off) : q, this.catchAt(p), step);
     const d = this.distances();
     this.app.ui.setLabel(p.x, p.y, this.caught ?? (d && this.placed.from ? `${fmtLen(Math.abs(d[0]))} and ${fmtLen(Math.abs(d[1]))} from the edges` : null));
     this.moved();
@@ -335,6 +357,7 @@ export abstract class PlacedOp<F extends Feature & OnFace> extends FeatureOp<F> 
 
   up(): void {
     this.dragging = false;
+    this.grip = null;
     this.app.ui.setLabel(0, 0, null);
     this.handle?.setHot(false);
     this.setHint();

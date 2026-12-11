@@ -71,6 +71,14 @@ function appWith(features: any[], cam: InstanceType<typeof CameraController>) {
       setRay(x, y);
       return { o: ray.ray.origin.toArray(), d: ray.ray.direction.clone().normalize().toArray() };
     },
+    rayToPlane(x: number, y: number, plane: { origin: number[]; normal: number[] }) {
+      setRay(x, y);
+      const n = new Vector3(...plane.normal);
+      const den = n.dot(ray.ray.direction);
+      if (Math.abs(den) < 1e-9) return null;
+      const t = new Vector3(...plane.origin).sub(ray.ray.origin).dot(n) / den;
+      return ray.ray.origin.clone().addScaledVector(ray.ray.direction, t).toArray();
+    },
   };
   const view: any = new Proxy(own, { get: (t, k) => (k in t ? (t as any)[k] : any) });
   const ui: any = new Proxy({ showPanel() {}, toast() {}, setLabel: (_x: number, _y: number, s: string | null) => (log.label = s) }, { get: (t, k) => (k in t ? (t as any)[k] : any) });
@@ -167,6 +175,34 @@ async function extrudeDrag(d: number, cam: InstanceType<typeof CameraController>
   s.drag(t, h, [h[0], h[1] - 40], [h[0], h[1]]);
   check("a plane 7.7 up, its arrow dragged and back: still 7.7", t.feature.offset === 7.7, t.feature);
   s.app.setTool(null);
+}
+
+// ---- A hole's dot taken a little off its middle moves by as much as the finger (it jumped to the finger), and let
+// go where it was taken leaves the hole where it was typed (12.3 from an edge came out at 15). Seen from above, 200
+// away: 0.182 mm a pixel, a step of 1.
+{
+  const { HoleOp } = await import("../src/tools/holeOp");
+  const B = sketch("B", XY(0), [rect("r", 0, 0, 40, 40)]);
+  const E = extrude("E", B, 20, "new");
+  const top = (await appWith([B, E], camera(-90, 89.9, 200, [20, 20, 20])).build()).bodies[0].faces.find((f: any) => f.normal[2] > 0.99);
+  const face = { body: "E", center: top.center, normal: top.normal, area: top.area };
+  const hole = async (moves: number[]) => {
+    const s = appWith([B, E], camera(-90, 89.9, 200, [20, 20, 20]));
+    await s.build();
+    const h: any = new HoleOp(s.app, face as any, top.center, 12);
+    s.open(h);
+    await s.settle();
+    h.place([12.3, 7.7, 20], 0, 0);
+    h.moved();
+    const g = h.handle.grabPoint();
+    s.drag(h, [g[0] + 15, g[1]], ...moves.map((dx) => [g[0] + 15 + dx, g[1]]));
+    s.app.setTool(null);
+    return h.feature.at;
+  };
+  const back = await hole([25, 0]);
+  check("a hole 12.3 and 7.7 from two edges, its dot pressed beside the middle, dragged and back: where it was", Math.abs(back[0] - 12.3) < 1e-9 && Math.abs(back[1] - 7.7) < 1e-9, back);
+  const moved = await hole([25]);
+  check("dragged 25 px right: 4.55 mm further, 16.85 from the edge, 17 in whole mm (not 20, under the finger)", Math.abs(moved[0] - 17) < 1e-9, moved);
 }
 
 done();
