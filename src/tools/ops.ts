@@ -1409,6 +1409,14 @@ export class LoftOp extends FeatureOp<LoftFeature> {
     super(app, { ...app.store.newIdentity("loft"), type: "loft", sections, ruled: false, mode: "new" }, existing);
     this.extra = { guide: !!existing?.guide, rails: !!existing?.rails?.length, conns: !!existing?.connections?.length };
     this.slots = this.makeSlots(initial);
+    // (Undo inside the tool takes back a centre line, guide curves or connections opened or closed with the draft:
+    // left as they were, guide curves brought back by Undo were built but not shown, and Straight sides was offered.)
+    this.undoKeeps = ["extra", "pending"];
+  }
+
+  protected restored(): void {
+    this.slots = this.makeSlots();
+    if (!this.slots[this.active]) this.active = this.slots.length > 1 ? this.slots.length - 1 : -1;
   }
 
   private makeSlots(initial: Sel[] = []): Slot[] {
