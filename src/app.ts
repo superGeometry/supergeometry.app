@@ -1839,6 +1839,10 @@ export class App implements AppContext {
     const wait = (label: string, accepts: Sel["kind"][], run: () => void) =>
       Object.assign(
         () => {
+          // (From the command search in a sketch or another tool: that one closes first, as it does for the tools that
+          // start at once. It stayed open, the guide asked for a pick its taps could not give, and the tool started
+          // on a tap long after it was closed.)
+          if (this.tool !== this.selectTool) this.setTool(null);
           this.selectTool.waitFor(label, accepts, run);
           this.selectTool.refresh();
         },
