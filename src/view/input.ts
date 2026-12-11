@@ -108,6 +108,15 @@ export class InputRouter {
   endDrag(): void {
     if (this.mode === "captured") this.mode = "ended";
   }
+
+  /** Something else is done meanwhile (Undo tapped with another finger): the drag a tool holds is broken off. */
+  breakDrag(): void {
+    if (this.mode !== "captured") return;
+    const t = [...this.pointers.values()][0];
+    if (this.handler.breakOff) this.handler.breakOff();
+    else if (t) this.handler.up?.(this.tp(t));
+    this.mode = "ended";
+  }
   private marquee = document.createElement("div");
   private modifiers = false;
   private penDown = false;

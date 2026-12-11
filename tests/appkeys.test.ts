@@ -264,7 +264,7 @@ const app = h.app;
 const body = g.document.body;
 Object.defineProperty(app, "tool", { get: () => h.tool });
 app.keyRunner = new KeyRunner(() => App.prototype.keyCommands.call(app), () => "model");
-app.input = { dragging: false };
+app.input = { dragging: false, breakDrag() {} };
 app.sentence = { typeMain: () => false };
 app.pointerAt = null;
 app.ui.offered = () => [];
@@ -407,5 +407,16 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Spline given Q, \"25 in\" typed while drawing a line: all of it is the size", t._typing?.text === "25 in" && t.kind === "line", [t._typing?.text, t.kind]);
   customKeys.set("sketch:Spline", null);
   h.app.setTool(null);
+}
+// Ctrl+Z and Ctrl+Y with a drag still going (the button held): the view's drag is broken off before the step is undone.
+{
+  const was = app.input;
+  const told: string[] = [];
+  app.input = { dragging: false, breakDrag: () => told.push("break") };
+  press("z", { ctrlKey: true });
+  press("y", { ctrlKey: true });
+  await h.settle();
+  check("Ctrl+Z, Ctrl+Y: the drag under way broken off first", told.join() === "break,break", told);
+  app.input = was;
 }
 done();

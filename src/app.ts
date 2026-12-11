@@ -2785,6 +2785,9 @@ export class App implements AppContext {
    * throw the whole cage edit away and undo the step before it too.
    */
   private undo(): void {
+    // (A drag still going - Undo tapped with another finger, or Ctrl+Z with the button held: it is broken off first.
+    // Its let-go put back what the undo had just taken away.)
+    this.input.breakDrag();
     if (this.tool.undo) {
       if (!this.tool.undo()) this.ui.toast("Nothing to undo in this edit yet (Cancel leaves it unchanged)");
       return this.updateUndo();
@@ -2796,6 +2799,7 @@ export class App implements AppContext {
     this.store.undo();
   }
   private redo(): void {
+    this.input.breakDrag();
     if (this.tool.redo) {
       this.tool.redo();
       return this.updateUndo();

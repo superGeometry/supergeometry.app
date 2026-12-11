@@ -227,5 +227,20 @@ const camLog = () => {
   check("lit by the mouse, then a finger's tap: dark before the tap", log.join() === "lit,dark,tap", log.join(", "));
 }
 
+// Undo while a tool holds a drag (tapped with another finger, or Ctrl+Z with the button held): the app breaks the drag
+// off first; the rest of that touch is ignored until it lifts.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  r.handler = { down: () => (log.push("down"), true), drag: () => log.push("drag"), up: () => log.push("up"), breakOff: () => log.push("breakOff") };
+  fire("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 100, clientY: 100, timeStamp: 0 });
+  fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 150, clientY: 100, timeStamp: 50 });
+  r.breakDrag();
+  fire("pointermove", { pointerId: 1, pointerType: "touch", clientX: 180, clientY: 100, timeStamp: 80 });
+  fire("pointerup", { pointerId: 1, pointerType: "touch", clientX: 180, clientY: 100, timeStamp: 100 });
+  check("a drag broken off from outside: told once, the rest of the touch ignored", log.join() === "down,drag,breakOff" && !r.dragging, log.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);
