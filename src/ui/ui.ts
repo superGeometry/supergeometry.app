@@ -1456,6 +1456,13 @@ export class UI {
       if (e.key === "Enter") {
         e.preventDefault();
         if (typed) apply();
+        // A box left red (a typo, emptied, below its least) is not finished with: the step kept the last value the box
+        // could read on the way ("25 m" on the way to "25 mn" made it 25 m). Said, and the tool stays open.
+        if (typed && input.classList.contains("invalid")) {
+          const text = input.value.trim();
+          const v = evaluate(text, kind === "length" ? "length" : kind === "angle" ? "angle" : "number");
+          return this.toast(v !== null && f.min !== undefined && v < f.min ? `${f.label}: at least ${shown(f.min, kind)}` : text ? `${f.label}: "${text}" is not a value - type a number, a formula or a variable` : `${f.label}: type a value first`);
+        }
         if (spec.enterApplies) selectAll(input);
         else spec.onDone?.();
       } else if (e.key === "Escape") {

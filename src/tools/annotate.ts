@@ -17,6 +17,11 @@ let newVariable: ((value: string) => Promise<string | null>) | null = null;
 export function dimVariables(create: (value: string) => Promise<string | null>): void {
   newVariable = create;
 }
+/** Saying why Enter was refused in a value box (the app says how: a message). */
+let refused: ((words: string) => void) | null = null;
+export function dimRefusals(say: (words: string) => void): void {
+  refused = say;
+}
 
 /** Dashed line a→b with screen-constant arrowheads at both ends. */
 class DimLine {
@@ -201,7 +206,16 @@ export class DimWidget {
     });
     this.input.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") opts.onCommit?.();
+      if (e.key === "Enter") {
+        // A box left red (a typo, or emptied) is not finished with: the step kept the last value the box could read on
+        // the way, and "25 mn" made a 25 m step (from "25 m"). Said, and the tool stays open.
+        const text = this.input.value.trim();
+        if (opts.onInput && evaluate(text, this.angle ? "angle" : "length") === null) {
+          this.input.classList.add("invalid");
+          return refused?.(text ? `"${text}" is not ${this.angle ? "an angle" : "a size"}: type a number, a formula or a variable` : `Type ${this.angle ? "an angle" : "a size"} first`);
+        }
+        opts.onCommit?.();
+      }
       if (e.key === "Escape") this.input.blur();
     });
     this.box.append(this.input, el("span", "dim-unit", this.angle ? "°" : UNIT_LABEL[units()]));
