@@ -6439,9 +6439,10 @@ export class SketchTool implements Tool {
     // Mirror: with something selected, the next line tapped (even one of the
     // selection) is the mirror axis - Shift+tap adds to the selection instead.
     // (Anything else tapped joins the selection: on a phone, with no Shift, a
-    // second circle to mirror was refused as "not a straight line".)
+    // second circle to mirror was refused as "not a straight line".) A line of the selection is the axis too (a shape
+    // across its own side: the tap let that side go); only the one line picked, tapped again, is let go.
     const tappedLine = c && [...this.entities, ...this.boundary].find((x) => x.id === c.id && x.kind === "line");
-    if (c && this.kind === "mirror" && this.selected.size && !p.shift && count < 2 && tappedLine?.kind === "line" && !this.selected.has(c.id)) {
+    if (c && this.kind === "mirror" && this.selected.size && !p.shift && count < 2 && tappedLine?.kind === "line" && !(this.selected.has(c.id) && this.selected.size === 1)) {
       this.edit.mirrorLine = [tappedLine.a, tappedLine.b];
       return this.applyTransform();
     }
