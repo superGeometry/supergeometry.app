@@ -336,4 +336,13 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Escape closes the Technical Sheet and leaves the pick", !body.querySelector(".bim-sheet") && app.selection.length === 1);
   h.pick([]);
 }
+// Help open: Escape closed it and let go of the pick as well.
+{
+  pickB();
+  help.toggle(true);
+  press("Escape");
+  check("Help open, Escape: Help closes, the pick stays", !help.isOpen && app.selection.length === 1, app.selection);
+  press("Escape");
+  check("Escape again lets go of the pick", app.selection.length === 0);
+}
 done();

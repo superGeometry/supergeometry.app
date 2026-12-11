@@ -2157,6 +2157,9 @@ export class App implements AppContext {
     // A window open over the model: no key acts on the model behind it. (A window of fields whose text was tapped
     // beside its boxes lost the keys to the model: Backspace there deleted the picked body.)
     if (document.querySelector(".dialog-back")) return;
+    // Help open: Escape is its own, it closes it (its listener) and nothing else. (It let go of the pick or closed the
+    // tool under it as well.)
+    if (e.key === "Escape" && this.help?.isOpen) return;
     // Shortcuts set by hand (Settings > Controls > Custom) come first: one runs its command, the start of a longer
     // one waits for the rest, and the app's own key of a command that was given another does nothing.
     const stroke = this.input.dragging ? null : strokeOf(e);
@@ -2264,6 +2267,9 @@ export class App implements AppContext {
 
   /** Where the pointer was last over the view (Space zooms to the face there). */
   private pointerAt: [number, number] | null = null;
+
+  /** The help card (Escape closes it alone while it is open). */
+  private help: HelpPanel | null = null;
 
   private keyRunner = new KeyRunner(
     () => this.keyCommands(),
@@ -2481,7 +2487,7 @@ export class App implements AppContext {
     document.getElementById("more-btn")!.addEventListener("click", () => (inst.hidden = !install.available));
     moreItem("m-install", () => install.offer(true));
     // Help: a panel explaining every button (toggle it from More → Help).
-    const help = new HelpPanel();
+    const help = (this.help = new HelpPanel());
     moreItem("m-help", () => help.toggle());
     // The guide text (what to tap next): on or off.
     // (Each a switch on its row - they said On or Off in words.)

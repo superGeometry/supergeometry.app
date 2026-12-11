@@ -169,6 +169,10 @@ export class HelpPanel {
     window.addEventListener("keydown", (e) => e.key === "Escape" && !this.el.hidden && this.toggle(false));
   }
 
+  get isOpen(): boolean {
+    return !this.el.hidden;
+  }
+
   toggle(open = this.el.hidden): void {
     this.el.hidden = !open;
   }
