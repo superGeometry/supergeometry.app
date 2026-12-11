@@ -142,6 +142,7 @@ export class ThreePointPlaneOp extends PlaneFromPicks {
   private pts: (Vec3 | null)[] = [null, null, null];
   constructor(app: AppContext) {
     super(app, "Plane 3 Points", "3pt");
+    this.undoKeeps = ["pts"];
     this.slots = ["First point", "Second point", "Third point"].map((l, i) => pointSlot(app, l, () => this.pts[i], (p) => ((this.pts[i] = p), this.sync())));
   }
   protected make(): PlaneDef | null {
@@ -167,6 +168,7 @@ export class CurvePointPlaneOp extends PlaneFromPicks {
   private c: CurvePick | null = null;
   constructor(app: AppContext, private edgesOnly: boolean) {
     super(app, edgesOnly ? "Plane Perp. to Edge" : "Plane on Curve", edgesOnly ? "perp" : "curve");
+    this.undoKeeps = ["c"];
     this.slots = [curveSlot(app, edgesOnly ? "Edge (tap where the plane goes)" : "Curve (tap where the plane goes)", () => this.c, (c) => ((this.c = c), this.sync()))];
     this.finishWhenPicked = true;
   }
@@ -190,6 +192,7 @@ export class EdgeAnglePlaneOp extends PlaneFromPicks {
   /** `edge`: the straight edge picked before (Plane – Through Edge on an edge). */
   constructor(app: AppContext, edge?: { body: string; edge: number; point: Vec3 }) {
     super(app, "Plane at Angle", "angle");
+    this.undoKeeps = ["c", "ref", "angle"];
     this.slots = [
       curveSlot(app, "Edge (the plane turns about it)", () => this.c, (c) => ((this.c = c), this.sync()), true),
       planeSlot(app, "From face or plane (0°)", () => this.ref, (p) => ((this.ref = p), this.sync())),
@@ -234,6 +237,7 @@ export class FacePointPlaneOp extends PlaneFromPicks {
   private at: Vec3 | null = null;
   constructor(app: AppContext) {
     super(app, "Plane Parallel", "parallel");
+    this.undoKeeps = ["ref", "face", "at"];
     this.slots = [planeSlot(app, "Parallel to", () => this.ref, (p, f) => ((this.ref = p), (this.face = f), this.sync())), pointSlot(app, "Through point", () => this.at, (p) => ((this.at = p), this.sync()))];
     this.finishWhenPicked = true;
   }

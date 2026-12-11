@@ -36,6 +36,7 @@ export class TwoPointAxisOp extends AxisFromPicks {
   private pts: (Vec3 | null)[] = [null, null];
   constructor(app: AppContext) {
     super(app, "Axis Point to Point", "2pt");
+    this.undoKeeps = ["pts"];
     this.slots = ["First point", "Second point"].map((l, i) => pointSlot(app, l, () => this.pts[i], (p) => ((this.pts[i] = p), this.sync())));
     this.finishWhenPicked = true;
   }
@@ -55,6 +56,7 @@ export class PlanesAxisOp extends AxisFromPicks {
   private b: PlaneDef | null = null;
   constructor(app: AppContext) {
     super(app, "Axis 2 Planes", "planes");
+    this.undoKeeps = ["a", "b"];
     this.slots = [
       planeSlot(app, "First plane", () => this.a, (p) => ((this.a = p), this.sync())),
       planeSlot(app, "Second plane", () => this.b, (p) => ((this.b = p), this.sync())),

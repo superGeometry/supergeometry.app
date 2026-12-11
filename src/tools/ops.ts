@@ -4410,6 +4410,7 @@ export class PlaneOp extends FeatureOp<PlaneFeature> {
     super(app, { ...app.store.newIdentity("plane"), type: "plane", kind: "offset", plane: base ?? { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] }, face, offset: 10 }, existing);
     if (!existing && !face) this.feature.shown = shown ?? (base ? squareOf(app, base) : undefined);
     this.base = existing ? existing.plane : base;
+    this.undoKeeps = ["base"];
     this.ownOffset = !existing;
     if (!existing) this.feature.offset = this.startOffset(face);
     // Being edited: not from itself, nor from a plane made after it (that
@@ -4549,6 +4550,7 @@ export class MidplaneOp extends FeatureOp<PlaneFeature> {
       if (m) this.feature.plane = m;
       else if (this.a && this.b) this.app.ui.toast("The two planes must be parallel");
     };
+    this.undoKeeps = ["a", "b"];
     this.slots = [
       planeSlot(app, "First", () => this.a, (p, f) => ((this.a = p), (faces[0] = f), apply())),
       planeSlot(app, "Second", () => this.b, (p, f) => ((this.b = p), (faces[1] = f), apply())),
