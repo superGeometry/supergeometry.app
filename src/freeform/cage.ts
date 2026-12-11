@@ -154,8 +154,17 @@ function capGrid(verts: Vec3[], faces: Cage["faces"], R: number, N: number, z: n
  */
 export function shapeCage(kind: Exclude<CagePrimitive, "plane">, size: Vec3, rows = 2): Cage {
   const r = Math.max(1, Math.round(rows));
-  if (kind === "box") return boxCage(size, r);
-  if (kind === "torus") return torusCage(size[0], size[2], r);
+  if (kind === "box") return toSize(boxCage(size, r), size);
+  if (kind === "torus") {
+    // How wide and how tall the smooth ring is goes evenly with the cage's outside diameter and thickness: found from
+    // two rings, the cage's sizes are those that make the ring typed.
+    const ext = (d: number, t: number) => extentOf(torusCage(d, t, r));
+    const [a, b] = [ext(3, 1), ext(5, 1)];
+    const across = (b[0] - a[0]) / 2;
+    const t = size[2] / a[2];
+    const d = (size[0] - (a[0] - 3 * across) * t) / across;
+    return toSize(d > t ? torusCage(d, t, r) : torusCage(size[0], size[2], r), size);
+  }
   if (kind === "sphere") {
     const c = sphereCage(size[0]);
     return { faces: c.faces, verts: c.verts.map((v) => [v[0], (v[1] * size[1]) / size[0], (v[2] * size[2]) / size[0]] as Vec3) };
@@ -165,6 +174,28 @@ export function shapeCage(kind: Exclude<CagePrimitive, "plane">, size: Vec3, row
   // (Points that are on a main plane: exactly on it, not a hair off.)
   const flat = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
   return { faces: c.faces, verts: c.verts.map(([x, y, z]) => [flat(x), flat(y * sy), z] as Vec3) };
+}
+
+/** How wide, deep and tall a cage's smooth shape is, and where its lowest point and its middle are. */
+function extentOf(c: Cage): [number, number, number, number, number, number] {
+  const lo: Vec3 = [Infinity, Infinity, Infinity];
+  const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of limitPoints(subdivide(c, 3)))
+    for (let k = 0; k < 3; k++) ((lo[k] = Math.min(lo[k], p[k])), (hi[k] = Math.max(hi[k], p[k])));
+  return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], lo[2], (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+}
+
+/**
+ * A new shape's cage stretched along each axis so its smooth shape, not the cage, is the size typed, standing on
+ * the floor with its middle on the axis. (The smooth shape lies inside its cage: a box with one face a side typed 40
+ * came out 33.6 wide and floated 3 above the floor, a ring 40 by 12 came out 34.6 by 10.4.)
+ */
+function toSize(c: Cage, size: Vec3): Cage {
+  const [w, d, h, z0, x0, y0] = extentOf(c);
+  const f = [w, d, h].map((e, k) => (e > 1e-12 ? size[k] / e : 1));
+  // (Points that are on a main plane: exactly on it, not a hair off.)
+  const flat = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
+  return { faces: c.faces, verts: c.verts.map(([x, y, z]) => [flat((x - x0) * f[0]), flat((y - y0) * f[1]), (z - z0) * f[2]] as Vec3) };
 }
 
 export function primitiveCage(kind: CagePrimitive, at: Vec3 = [0, 0, 0]): Cage {

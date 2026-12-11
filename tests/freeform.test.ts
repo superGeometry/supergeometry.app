@@ -8,7 +8,8 @@ import { evalSurface, interpolateGrid } from "../src/freeform/bspline";
 import { detachFreeformCopy, freeformBodies } from "../src/doc/freeformCopies";
 import { connectEdges } from "../src/doc/freeformConnect";
 import { applyFreeformEdits, cageKey } from "../src/doc/freeformEdits";
-import { borderEdgeMids } from "../src/freeform/cage";
+import { borderEdgeMids, shapeCage } from "../src/freeform/cage";
+import type { Vec3 } from "../src/doc/types";
 import { emptyDoc, type Feature } from "../src/doc/types";
 
 setOC(await (opencascade as unknown as () => Promise<any>)());
@@ -322,6 +323,20 @@ const checks: [string, () => string][] = [
     const merged = applyFreeformEdits(out.doc.features)[0] as Extract<Feature, { type: "freeform" }>;
     assert.equal(merged.cage.verts[4][2], 10, "the middle point's height after Connect");
     return `middle point at z = ${merged.cage.verts[4][2]}`;
+  }],
+  ["a new box or ring is the size typed, standing on the floor", () => {
+    // (The smooth shape lies inside its cage: a box with one face a side typed 40 came out 33.6 wide and 3 above the
+    // floor, a ring 40 by 12 came out 34.6 by 10.4.)
+    const out: string[] = [];
+    for (const prim of ["box", "torus"] as const)
+      for (const size of [[40, 40, prim === "torus" ? 12 : 40], [100, 100, 5], [1, 1, 1]] as Vec3[])
+        for (const rows of [1, 2, 4]) {
+          const b = cageToShape(shapeCage(prim, size, rows)).boundingBox.bounds;
+          const got = [0, 1, 2].map((k) => b[1][k] - b[0][k]);
+          assert.ok(got.every((g, k) => Math.abs(g / size[k] - 1) < 0.005) && Math.abs(b[0][2]) < 0.005 * size[2], `${prim} ${size.join(" x ")}, ${rows} rows: ${got.map((g) => g.toFixed(2)).join(" x ")}, bottom ${b[0][2].toFixed(2)}`);
+          if (prim === "torus" && rows === 2 && size[0] === 40) out.push(`ring ${got.map((g) => g.toFixed(2)).join(" x ")}`);
+        }
+    return out.join();
   }],
 ];
 
