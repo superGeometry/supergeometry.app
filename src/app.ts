@@ -458,7 +458,14 @@ export class App implements AppContext {
     x.className = "icon-btn library-close";
     x.title = "Close";
     x.innerHTML = icons.close;
-    const close = () => back.remove();
+    // (Its keys are its own while it is open: Escape closes it. They reached the model behind it instead - Delete
+    // deleted the picked body - and Escape only let go of the pick.)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") (e.preventDefault(), close());
+      e.stopPropagation();
+    };
+    const close = () => (back.remove(), window.removeEventListener("keydown", onKey, true));
+    window.addEventListener("keydown", onKey, true);
     x.addEventListener("click", close);
     head.append(title, x);
     const check = document.createElement("div");
@@ -485,7 +492,6 @@ export class App implements AppContext {
     box.append(head, check, row);
     back.append(box);
     back.addEventListener("pointerdown", (e) => e.target === back && close());
-    box.addEventListener("keydown", (e) => e.key === "Escape" && close());
     document.body.append(back);
     try {
       const health = await this.kernel.health(this.store.doc.features);
@@ -2148,6 +2154,9 @@ export class App implements AppContext {
     }
     const target = e.target as HTMLElement;
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+    // A window open over the model: no key acts on the model behind it. (A window of fields whose text was tapped
+    // beside its boxes lost the keys to the model: Backspace there deleted the picked body.)
+    if (document.querySelector(".dialog-back")) return;
     // Shortcuts set by hand (Settings > Controls > Custom) come first: one runs its command, the start of a longer
     // one waits for the rest, and the app's own key of a command that was given another does nothing.
     const stroke = this.input.dragging ? null : strokeOf(e);
