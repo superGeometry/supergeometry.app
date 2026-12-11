@@ -2905,6 +2905,14 @@ export class MoveFaceOp extends FeatureOp<MoveFaceFeature> {
  * The factor follows the drag: the handle's distance from the centre, relative
  * to where it started.
  */
+/**
+ * A scale factor dragged from k0 by f: to the hundredth its box shows (from 1.37, pulled by 1.3, it stored 1.781
+ * under a box that said 1.78). Not pulled off it, or with Shift held: k0 times f, as it is.
+ */
+function dragFactor(k0: number, f: number, free: boolean): number {
+  return free || f === 1 ? k0 * f : Math.max(0.01, Math.round(k0 * f * 100) / 100);
+}
+
 export class ScaleOp extends FeatureOp<TransformFeature> {
   protected shapeBeforeApart(): boolean {
     return true;
@@ -3003,8 +3011,8 @@ export class ScaleOp extends FeatureOp<TransformFeature> {
     } else f = Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     const k = [...dr.k0] as Vec3;
-    if (dr.part.kind === "axis" && this.xyz) k[dr.part.i] = dr.k0[dr.part.i] * f;
-    else for (let i = 0; i < 3; i++) k[i] = dr.k0[i] * f;
+    if (dr.part.kind === "axis" && this.xyz) k[dr.part.i] = dragFactor(dr.k0[dr.part.i], f, p.shift);
+    else for (let i = 0; i < 3; i++) k[i] = dragFactor(dr.k0[i], f, p.shift);
     this.dragFactors(k);
     this.boxAt(p, `×${(dr.part.kind === "axis" && this.xyz ? k[dr.part.i] : k[0]).toFixed(2)}`);
   }
@@ -3254,7 +3262,7 @@ export class ScaleEdgeOp extends FeatureOp<MoveFaceFeature> {
     let f = (dr.r0 + axisDrag(view, this.gimbal.origin, this.axis, dr.from, p) / view.cam.worldPerPixel(view.height)) / dr.r0;
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     this.setExpr("scale", null);
-    this.setFactor(dr.k0 * f);
+    this.setFactor(dragFactor(dr.k0, f, p.shift));
     const t = this.dragTarget();
     if (t) this.typing.box(p, `\u00d7${this.factor.toFixed(2)}`, t);
   }
@@ -3363,8 +3371,8 @@ export class ScaleFaceOp extends FeatureOp<ScaleFaceFeature> {
     else f = Math.hypot(p.x - c[0], p.y - c[1]) / dr.r0;
     f = Math.max(0.01, p.shift ? f : Math.round(f * 100) / 100);
     const k: [number, number] = [...dr.k0];
-    if (dr.part.kind === "axis") k[dr.part.i as 0 | 1] = dr.k0[dr.part.i as 0 | 1] * f;
-    else ((k[0] = dr.k0[0] * f), (k[1] = dr.k0[1] * f));
+    if (dr.part.kind === "axis") k[dr.part.i as 0 | 1] = dragFactor(dr.k0[dr.part.i as 0 | 1], f, p.shift);
+    else ((k[0] = dragFactor(dr.k0[0], f, p.shift)), (k[1] = dragFactor(dr.k0[1], f, p.shift)));
     this.unlinkFactors(k);
     this.feature.factors = k;
     this.app.ui.updatePanelValues(k);
