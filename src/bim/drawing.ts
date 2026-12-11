@@ -324,12 +324,20 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   close.addEventListener("click", shut);
 
   // ---- Kernel: the views of the bodies drawn.
+  /** The model the views are drawn from (its steps, variables and hidden bodies), and which drawing of them is the latest. */
+  const modelKey = () => JSON.stringify([store.doc.features, store.doc.variables, store.doc.hidden]);
+  let drawnFrom = "";
+  let loading = 0;
   const load = async () => {
+    const gen = ++loading;
+    drawnFrom = modelKey();
     paper.innerHTML = "";
     const status = el("div", "bim-sub", "Measuring the bodies…");
     paper.append(status);
     try {
-      allParts = partsList(app, await measureBodies(app));
+      const props = await measureBodies(app);
+      if (gen !== loading) return;
+      allParts = partsList(app, props);
       parts = drawnParts(allParts, opts().bodies);
       if (!parts.length && allParts.length) {
         // (Made for bodies that were all deleted or hidden since: every body was drawn instead.)
@@ -353,11 +361,13 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
       for (const [i, v] of list.entries()) {
         status.textContent = `Drawing the views: ${i + 1} of ${list.length}…`;
         got.push(...(await app.kernel.drawing(store.doc.features as never, [v], parts.map((p) => p.id))));
+        if (gen !== loading) return;
       }
       views = new Map(got.map((v) => [v.id, v]));
       drawnAs.clear();
       for (const v of list) drawnAs.set(v.id, JSON.stringify(v));
     } catch (err) {
+      if (gen !== loading) return;
       paper.innerHTML = "";
       paper.append(el("div", "bim-sub", `The views could not be drawn: ${err instanceof Error ? err.message : String(err)}`));
       return;
@@ -480,7 +490,11 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
     return out;
   };
   const off = store.onChange(() => {
-    if (!draft) render();
+    if (draft) return;
+    // The model changed under the sheet (Ctrl+Z here undoes a modelling step too): its views drawn again. They were
+    // left as they were, showing what had been undone until the drawing was opened again.
+    if (drawnFrom && modelKey() !== drawnFrom) return void load();
+    render();
   });
 
   // ---- Where the pointer is on the paper (mm)

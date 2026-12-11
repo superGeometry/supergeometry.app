@@ -270,4 +270,27 @@ for (const [typed, want] of [["12", 12], ["0", null], ["-5", null], ["1e999", nu
   check(`Distance typed "${typed}": ${want ?? `refused with words, kept ${was}`}`, ok, [now, toasts.slice(told), far().value]);
 }
 check("the project as saved has every distance a number", !JSON.stringify(store.doc).includes(":null"));
+
+// ---- Ctrl+Z inside the drawing undoes a modelling step too: the views are drawn again from the model as it is now
+// (they stayed as they were, showing what had been undone, until the drawing was opened again).
+{
+  const holes = () => drawn.get("top").bodies.flatMap((b: any) => b.edges).filter((e: any) => "c" in e).length;
+  const h2 = kit.sketch("h2", kit.XY(10), [kit.circle("c2", 70, 20, 5)]);
+  store.commit((d: any) => d.features.push(h2, kit.extrude("H2", h2, -10, "cut", { target: "E" })));
+  await rebuild();
+  await settle(20);
+  check("a second hole made: the sheet's top view has two", holes() === 2, holes());
+  const withTwo = html();
+  store.undo();
+  await rebuild();
+  await settle(20);
+  check("Ctrl+Z: the hole undone, the top view drawn again with one", holes() === 1 && html() !== withTwo, holes());
+  store.redo();
+  await rebuild();
+  await settle(20);
+  check("Ctrl+Shift+Z: the hole back on the sheet", holes() === 2 && html() === withTwo, holes());
+  store.undo();
+  await rebuild();
+  await settle(20);
+}
 done();
