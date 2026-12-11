@@ -214,5 +214,18 @@ const camLog = () => {
   check("a drag whose release was lost, pressed again: broken off first", log.join() === "down,drag,breakOff,down", log.join(", "));
 }
 
+// The mouse lit a face (hover), then a finger taps elsewhere on the touch screen: what the mouse lit goes dark.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  r.handler = { hover: (p: any) => log.push(p ? "lit" : "dark"), tap: () => log.push("tap") };
+  fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, buttons: 0, timeStamp: 0 });
+  await new Promise((ok) => setTimeout(ok, 5));
+  fire("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 300, clientY: 300, timeStamp: 500 });
+  fire("pointerup", { pointerId: 2, pointerType: "touch", clientX: 300, clientY: 300, timeStamp: 560 });
+  check("lit by the mouse, then a finger's tap: dark before the tap", log.join() === "lit,dark,tap", log.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

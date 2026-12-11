@@ -138,7 +138,10 @@ export class InputRouter {
     el.addEventListener("pointerleave", (e) => {
       // A hover still queued for the next frame would bring back what this clears.
       this.hoverAt = null;
-      if (e.pointerType !== "touch" && this.mode === "idle") this.handler.hover?.(null);
+      if (e.pointerType !== "touch" && this.mode === "idle") {
+        this.lit = false;
+        this.handler.hover?.(null);
+      }
     });
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     el.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
@@ -167,6 +170,13 @@ export class InputRouter {
     if (this.pointers.has(e.pointerId)) this.onCancel(e);
     // Palm rejection: while the pen touches the screen, ignore fingers.
     if (type === "touch" && this.penDown) return;
+    // A finger after the mouse (a touch screen with a mouse too): what the mouse lit goes dark. (It stayed lit until
+    // the mouse moved.)
+    if (type === "touch" && this.lit) {
+      this.lit = false;
+      this.hoverAt = null;
+      this.handler.hover?.(null);
+    }
     if (type === "pen") {
       this.penDown = true;
       // A palm already resting when the pen lands: let go of it as if the system had taken it - the pen is what
@@ -259,6 +269,7 @@ export class InputRouter {
           if (this.hoverAt && this.mode === "idle") {
             // Hovering (not a tap): picks skip the slower near-miss search.
             this.view.hovering = true;
+            this.lit = true;
             try {
               this.handler.hover?.(this.hoverAt);
             } finally {
@@ -472,6 +483,8 @@ export class InputRouter {
   private navBase: "orbit" | "pan" | "zoom" | null = null;
   private hoverAt: ToolPointer | null = null;
   private hoverFrame = 0;
+  /** A mouse or a pen hovering has lit something (see `hover`). */
+  private lit = false;
 
   /** The view when a drag began to turn it (for a tap that slipped). */
   private slipFrom: ReturnType<Viewport["cam"]["mark"]> | null = null;
