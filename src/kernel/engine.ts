@@ -4998,6 +4998,26 @@ export function threadFace(body: Shape3D, face: Face, pitch: number, left = fals
   // as a bolt's end (a nut's mouth) is made.
   const side = norm(cross(a, Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
   const side2 = cross(a, side);
+  // The groove's floor has the body under it, all round, everywhere along the face: else it cuts right through the
+  // wall there. (A tube 1 mm thick given a thread 1.2 deep came out cut through, its turns meeting edge to edge; a
+  // cap's inside thread deeper than its wall said "try a slightly different pitch".)
+  {
+    const rr = tip - out * Math.min(0.05 * depth, 0.02);
+    for (let k = 1; k <= 5; k++) {
+      const ring: Vec3[] = [];
+      for (let j = 0; j < 8; j++) {
+        const th = (j * Math.PI) / 4;
+        ring.push(add(add(cy.c, scale(a, t0 + ((t1 - t0) * k) / 6)), add(scale(side, rr * Math.cos(th)), scale(side2, rr * Math.sin(th)))));
+      }
+      let under = true;
+      try {
+        under = insideOf(body, ring, true).some(Boolean);
+      } catch {
+        // (Not known: cut as before.)
+      }
+      if (!under) throw new Error("The thread's groove would cut right through the wall here - make the wall thicker or the pitch finer");
+    }
+  }
   const freeAt = (t: number, way: number): boolean => {
     const rr = (cy.r + tip) / 2;
     const at: Vec3[] = [];

@@ -163,4 +163,24 @@ check("…the screw: its free end chamfered, nothing at the head", cones.length 
   }
   check("a threaded shank or hole made much narrower or wider: still threaded", !bad.length, bad.join("; "));
 }
+
+// A thread whose groove is deeper than the wall it is cut in: said plainly. (A tube 1 mm thick given an outside
+// thread 1.2 deep came out cut through, its turns meeting edge to edge; a cap's inside thread deeper than its wall
+// said "try a slightly different pitch".) A wall thick enough is threaded as before.
+{
+  const tube = (R: number, r: number): any[] => {
+    const es = [{ id: "o", kind: "circle", center: [0, 0], radius: R }, { id: "i", kind: "circle", center: [0, 0], radius: r }];
+    return [{ id: "ts", name: "Sketch", type: "sketch", plane: XY, entities: es }, { id: "tube", name: "Tube", type: "extrude", source: { kind: "profile", sketch: "ts", regions: regs(es).filter((g: any) => g.k.length === 2) }, distance: 12, mode: "new" }];
+  };
+  const said: string[] = [];
+  for (const [R, r, hole, P, ok] of [[15, 14, false, 2, false], [15, 13.5, false, 2, true], [15.2, 14, true, 3, false], [15.2, 14, true, 2, true]] as const) {
+    const r0: any = await regenerate(tube(R, r));
+    const fc = r0.bodies[0].faces.find((f: any) => f.type === "CYLINDRE" && Math.abs(f.round.r - (hole ? r : R)) < 1e-6);
+    const rr: any = await regenerate([...tube(R, r), { id: "tt", name: "Thread", type: "thread", face: { body: "tube", center: fc.center, normal: fc.normal, area: fc.area, step: fc.step, curve: fc.curve }, pitch: P, round: { r: hole ? r : R, hole } }]);
+    const msg = rr.errors.map((e: any) => e.message).join();
+    const good = ok ? !msg && isHealthy(healthOf(debugBodies().get("tube")!)) : /right through the wall/.test(msg);
+    if (!good) said.push(`${hole ? "inside" : "outside"}, wall ${(R - r).toFixed(1)}, pitch ${P}: ${msg || "cut"}`);
+  }
+  check("a groove deeper than the wall: refused, saying so; a thick enough wall threaded", !said.length, said.join("; "));
+}
 process.exit(failed ? 1 : 0);
