@@ -122,6 +122,9 @@ export class FreeformTool implements Tool {
   private pivot: Vec3 | null = null;
   /** The middle dot is being dragged (to put the gimbal somewhere), and what it is over. */
   private pivotDrag = false;
+  /** Where the press on the middle dot was, and whether it has been dragged off it since. */
+  private pivotFrom: ToolPointer | null = null;
+  private pivotMoved = false;
   private pivotOn: Pick | null = null;
   /** The drag let go last: its value box stays where it was, and a value typed there does that drag again, to it. */
   private after: Drag | null = null;
@@ -2447,6 +2450,8 @@ export class FreeformTool implements Tool {
     if (part.kind === "center" && this.xform === "move") {
       if (this.after) this.closeBox();
       this.pivotDrag = true;
+      this.pivotFrom = p;
+      this.pivotMoved = false;
       this.pivotOn = null;
       this.gimbal.setHot(part);
       return true;
@@ -2548,6 +2553,10 @@ export class FreeformTool implements Tool {
     const view = this.app.view;
     const g = this.gimbal;
     if (!g) return;
+    // (A hand's tremble on the dot is no drag of it.)
+    const f = this.pivotFrom;
+    if (!this.pivotMoved && f && Math.hypot(p.x - f.x, p.y - f.y) < 4) return;
+    this.pivotMoved = true;
     const hit = this.pickAt(p);
     const V = this.cage.verts;
     let at: Vec3 | null = null;
@@ -2880,6 +2889,16 @@ export class FreeformTool implements Tool {
   up(_p?: ToolPointer, keep = true): void {
     if (this.pivotDrag) {
       this.pivotDrag = false;
+      // Pressed and let go without dragging it: a tap on what is under it, as on the gimbal's other parts. (The dot
+      // sits on what is picked - a point, the middle of an edge or a face - and a tap there to let go of it, or for
+      // the face behind, did nothing.)
+      const from = this.pivotFrom;
+      this.pivotFrom = null;
+      if (!this.pivotMoved && from) {
+        this.gimbal?.setHot(null);
+        if (this.pickAt(from)) this.tap(from);
+        return;
+      }
       this.app.ui.setLabel(0, 0, null);
       this.hovered = null;
       this.drawMarks();
