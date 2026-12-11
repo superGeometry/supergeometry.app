@@ -201,5 +201,18 @@ const camLog = () => {
   check("a palm resting, then a pen stroke: the stroke is the tool's, the view still", log.join() === "down touch,down pen,drag pen,up pen" && !out.length, `${log.join(", ")} | ${out.join(", ")}`);
 }
 
+// A mouse drag whose release never came (a dialog, the window left), then a press again: the old drag is broken off
+// before the tool is pressed again.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  r.handler = { down: () => (log.push("down"), true), drag: () => log.push("drag"), up: () => log.push("up"), breakOff: () => log.push("breakOff") };
+  fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, timeStamp: 0 });
+  fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: 150, clientY: 100, timeStamp: 50 });
+  fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 300, clientY: 300, timeStamp: 900 });
+  check("a drag whose release was lost, pressed again: broken off first", log.join() === "down,drag,breakOff,down", log.join(", "));
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

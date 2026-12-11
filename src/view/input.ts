@@ -162,6 +162,9 @@ export class InputRouter {
 
   private onDown(e: PointerEvent): void {
     const type = e.pointerType as ToolPointer["type"];
+    // Down already: its release never came (a dialog opened, the window was left mid-drag). What it began ends first,
+    // as if the system had taken it - the tool was pressed again with its last drag still going.
+    if (this.pointers.has(e.pointerId)) this.onCancel(e);
     // Palm rejection: while the pen touches the screen, ignore fingers.
     if (type === "touch" && this.penDown) return;
     if (type === "pen") {
