@@ -3432,11 +3432,16 @@ export class FreeformTool implements Tool {
     if ((e.key === "Delete" || e.key === "Backspace") && !this.face && this.picks.some((p) => p.kind === "face")) return (this.deleteSelectedFaces(), true);
     if (e.key.toLowerCase() === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      this.picks = this.cage.verts.map((_, i) => ({ kind: "vert" as const, i }));
-      this.selectionChanged();
-      return true;
+      return this.selectAll();
     }
     return false;
+  }
+
+  /** Ctrl+A: every point of the cage. (The app takes Ctrl+A before the tool's keys: it asks for this.) */
+  selectAll(): boolean {
+    this.picks = this.cage.verts.map((_, i) => ({ kind: "vert" as const, i }));
+    this.selectionChanged();
+    return true;
   }
 
   /**
