@@ -1,7 +1,8 @@
 // Sweep's Profile position, Orientation and Corners; Loft's start and end continuity.
 // Run: npx tsx tests/sweeploftopts.test.ts
-import type { Feature, Vec3 } from "../src/doc/types";
-import { after, check, circle, done, health, line, near, poly, rect, sketch, volume, XY, XZ, YZ } from "./kit";
+import type { EdgeRef, Feature, Vec3 } from "../src/doc/types";
+import { dist } from "../src/geom";
+import { after, block, check, circle, done, health, line, near, poly, rect, sketch, volume, XY, XZ, YZ } from "./kit";
 import { arrangement, regionRef } from "../src/sketch/regions";
 import { followSplit, splitAny } from "../src/sketch/edit";
 
@@ -214,6 +215,95 @@ const sq = sketch("q", YZ(), [poly("r", [[-3, -3], [3, -3], [3, 3], [-3, 3]])]);
   check("a closed loop of squares, no centre line: says to pick one", !!alone.err && /Centre line/.test(alone.err), alone.err);
   const guided = await after([centre, ...secs, ring({ guide: { kind: "sketch", sketch: "clg", entities: ["clgc"] } })], "R");
   check("...with the centre line: a ring of 2 pi 20 x 36", !guided.err && near(health(guided.body!).volume, 2 * Math.PI * 20 * 36, 1e-2), { err: guided.err, v: guided.body && health(guided.body).volume });
+}
+
+// A square or a hexagon swept round a closed path (a circle 20 across the middle, a closed spline): a ring, its flat
+// top and bottom made planes. It was refused as torn open (the flat faces' seam left with a face on one side only).
+{
+  const loop = sketch("rp", XY(), [circle("ra", 0, 20, 20)]);
+  const spl = sketch("rp", XY(), [{ id: "ra", kind: "spline", points: [[0, 0], [30, -10], [50, 20], [20, 40], [-10, 25]], closed: true, mode: "fit" } as never]);
+  const round = (prof: Feature, path: Feature): Feature => ({ id: "R", name: "R", type: "sweep", source: { kind: "profile", sketch: prof.id, regions: regions(prof) }, path: { kind: "sketch", sketch: "rp", entities: ["ra"] }, mode: "new" }) as Feature;
+  const sq = sketch("rq", YZ(), [poly("r", [[-3, -3], [3, -3], [3, 3], [-3, 3]])]);
+  const hex = sketch("rq", YZ(), [{ id: "r", kind: "polygon", center: [0, 0], radius: 3, sides: 6, angle: 0 } as never]);
+  const dot = sketch("rq", YZ(), [circle("r", 0, 0, 3)]);
+  const s = await after([loop, sq, round(sq, loop)], "R");
+  check("a square round a closed circle: a sound ring of 36 x 2 pi 20, flat top and bottom", !s.err && near(volume(s.body), 36 * 2 * Math.PI * 20, 1e-3) && health(s.body!).healthy && s.body!.faces.filter((f) => f.geomType === "PLANE").length === 2, { err: s.err, v: volume(s.body) });
+  const h = await after([loop, hex, round(hex, loop)], "R");
+  check("a hexagon round it: 13.5 root 3 x 2 pi 20", !h.err && near(volume(h.body), 13.5 * Math.sqrt(3) * 2 * Math.PI * 20, 1e-3) && health(h.body!).healthy, { err: h.err, v: volume(h.body) });
+  const a = await after([spl, sq, round(sq, spl)], "R");
+  const b = await after([spl, dot, round(dot, spl)], "R");
+  check("a square round a closed spline: as long as a circle's (area times length)", !a.err && !b.err && near(volume(a.body) / 36, volume(b.body) / (9 * Math.PI), 1e-3) && health(a.body!).healthy, { err: a.err, a: volume(a.body), b: volume(b.body) });
+}
+
+// A path of a block's top edges tapped out of order (back, front, left, right): the sweep runs round all four. Refused
+// as not square to the path, or with the profile moved to the start, one edge left out without a word (100 of 140).
+{
+  const blk = block("B", 40, 30, 10);
+  const { body: B } = await after(blk, "B");
+  const edgeAt = (m: Vec3): EdgeRef => {
+    const e = B!.edges.find((e) => dist(e.pointAt(0.5).toTuple() as Vec3, m) < 1e-6)!;
+    return { body: "B", mid: e.pointAt(0.5).toTuple() as Vec3, dir: e.tangentAt(0.5).toTuple() as Vec3, length: e.length };
+  };
+  const edges = [edgeAt([20, 30, 10]), edgeAt([20, 0, 10]), edgeAt([0, 15, 10]), edgeAt([40, 15, 10])];
+  const dot = sketch("ec", YZ(), [circle("k", 0, 10, 1)]);
+  const round = (extra: Record<string, unknown>): Feature => ({ id: "E", name: "E", type: "sweep", source: { kind: "profile", sketch: "ec", regions: regions(dot) }, path: { kind: "edges", edges }, mode: "new", corner: "mitre", ...extra }) as Feature;
+  for (const position of ["auto", "start"]) {
+    const s = await after([...blk, dot, round({ position })], "E");
+    check(`top edges tapped out of order (${position}): a ring of pi x 140`, !s.err && near(volume(s.body), Math.PI * 140, 1e-3), { err: s.err, v: volume(s.body) });
+  }
+}
+
+// A ring (a tube 6 across, wall 0.5) swept along a 3D sketch's spline wound round twice as a coil: a sound hollow coil,
+// its wall the ring's share of the solid one, built quickly. It was refused as leaving nothing solid after 9 s; along
+// a spline climbing through space it took 16 s.
+{
+  const pts: [number, number][] = [];
+  const zs: number[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = (i / 24) * 4 * Math.PI;
+    pts.push([20 * Math.cos(t), 20 * Math.sin(t)]);
+    zs.push(5 * i);
+  }
+  const coil = sketch("hp", XY(), [{ id: "ha", kind: "spline", points: pts, z: zs, closed: false, mode: "fit" } as never]);
+  const ring = sketch("hc", YZ(), [circle("o", 0, 0, 3), circle("i", 0, 0, 2.5)]);
+  const solid = sketch("hc", YZ(), [circle("o", 0, 0, 3)]);
+  const wall = regions(ring).filter((r) => JSON.stringify(r).includes('"i"') && JSON.stringify(r).includes('"o"'));
+  const along = (src: Feature, regs: unknown[]): Feature => ({ id: "H", name: "H", type: "sweep", source: { kind: "profile", sketch: "hc", regions: regs }, path: { kind: "sketch", sketch: "hp", entities: ["ha"] }, mode: "new", position: "start" }) as Feature;
+  const full = await after([coil, solid, along(solid, regions(solid))], "H");
+  const t0 = Date.now();
+  const hollow = await after([coil, ring, along(ring, wall)], "H");
+  const took = Date.now() - t0;
+  const share = hollow.body && full.body ? health(hollow.body).volume / health(full.body).volume : 0;
+  check("a tube wound round as a coil: sound, hollow, its wall the ring's share (2.75 of 9)", wall.length === 1 && !hollow.err && health(hollow.body!).healthy && Math.abs(share - 2.75 / 9) < 0.02 * (2.75 / 9), { err: hollow.err, share });
+  check("...built in under 5 s", took < 5000, `${took} ms`);
+}
+
+// A rod swept round the L's sharp corner (rounded or mitred) shelled 0.1 thick: refused, saying why and what works
+// (a ring swept, or the corner rounded). "Try a smaller thickness" or "a thinner wall" was said, whatever the thickness.
+{
+  const c = sketch("q", YZ(), [circle("k", 0, 0, 2)]);
+  for (const corner of ["round", "mitre"]) {
+    const s = await after([path, c, sweep("S", c, { corner }), { id: "H", name: "H", type: "shell", body: "S", faces: [], thickness: 0.1 } as Feature], "S");
+    check(`a rod round a sharp corner (${corner}), shelled: says to sweep a ring or round the corner`, !!s.err && /sharp corner/.test(s.err) && /ring/.test(s.err), s.err);
+  }
+  // A ring swept round it, shelled: refused for the same reason, without being told to sweep a ring (it is one).
+  const ring = sketch("q", YZ(), [circle("k", 0, 0, 2), circle("i", 0, 0, 1)]);
+  const wall = regions(ring).filter((r) => (r as { k?: string[] }).k?.length === 2);
+  const s = await after([path, ring, { ...sweep("S", ring), source: { kind: "profile", sketch: "q", regions: wall } } as Feature, { id: "H", name: "H", type: "shell", body: "S", faces: [], thickness: 0.1 } as Feature], "S");
+  check("a ring round a sharp corner, shelled: says why, not to sweep a ring", !!s.err && /sharp corner/.test(s.err) && !/sweep a ring/.test(s.err), s.err);
+}
+
+// Facing the same way (parallel) round a closed circle: the profile slides through its own plane where the path turns
+// back past square to it. Said as that; it was "would turn the body inside out". A path whose second line was drawn
+// backwards (from its far end) still goes on forwards: built, 36 x 80 across X.
+{
+  const ring = sketch("pp", XY(), [circle("pa", 0, 20, 20)]);
+  const kinked = sketch("pp", XY(), [line("pa", [0, 0], [40, 0]), line("pb", [80, 10], [40, 0])]);
+  const flat = (p: Feature, ids: string[]): Feature => ({ id: "P", name: "P", type: "sweep", source: { kind: "profile", sketch: "q", regions: regions(sq) }, path: { kind: "sketch", sketch: p.id, entities: ids }, mode: "new", orientation: "parallel" }) as Feature;
+  const r = await after([ring, sq, flat(ring, ["pa"])], "P");
+  check("parallel round a closed circle: says the profile slides along its own plane", !!r.err && /own plane/.test(r.err), r.err);
+  const k = await after([kinked, sq, flat(kinked, ["pa", "pb"])], "P");
+  check("parallel along a path with a line drawn backwards: built, 36 x 80", !k.err && near(volume(k.body), 36 * 80, 1e-2), { err: k.err, v: volume(k.body) });
 }
 
 void XZ;
