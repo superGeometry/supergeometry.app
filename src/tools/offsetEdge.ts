@@ -11,7 +11,7 @@
 
 import type { PlaneDef, SketchFeature, Vec3 } from "../doc/types";
 import type { BodyMesh } from "../kernel/protocol";
-import { add, dot, len, niceStep, norm, roundSig, scale, sub } from "../geom";
+import { add, dot, len, niceStep, norm, roundSig, scale, stepFrom, sub } from "../geom";
 import type { PanelItem } from "../ui/ui";
 import { fmtLen } from "../units";
 import type { ToolPointer } from "../view/input";
@@ -293,7 +293,7 @@ export class OffsetEdgeOp extends FeatureOp<SketchFeature> {
     if (this.typing.active) return;
     const raw = dr.d0 + axisDrag(this.app.view, add(dr.foot, scale(dr.out, dr.d0)), dr.out, dr.from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
-    this.setDistance(Math.round(raw / step) * step);
+    this.setDistance(stepFrom(raw, dr.d0, step));
     this.app.ui.setLabel(p.x, p.y, `${fmtLen(this.distance)}  · type a value`);
   }
 

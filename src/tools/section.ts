@@ -1,5 +1,5 @@
 import type { PlaneDef, Vec3 } from "../doc/types";
-import { add, cross, dot, niceStep, norm, scale, sub } from "../geom";
+import { add, cross, dot, niceStep, norm, scale, stepFrom, sub } from "../geom";
 import { fmtLen } from "../units";
 import type { ToolPointer } from "../view/input";
 import { DragTyping } from "./dragTyping";
@@ -279,7 +279,7 @@ export class SectionTool implements Tool {
     const base = add(s.plane.origin, scale(s.plane.normal, this.dragging.o0));
     const raw = this.dragging.o0 + axisDrag(this.app.view, base, s.plane.normal, this.dragging.from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
-    this.setOffset(Math.round(raw / step) * step);
+    this.setOffset(stepFrom(raw, this.dragging.o0, step));
     this.app.ui.setLabel(p.x, p.y, fmtLen(this.app.section!.offset));
   }
 

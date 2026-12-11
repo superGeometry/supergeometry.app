@@ -5,7 +5,7 @@ import type { ThreadFeature } from "../doc/types";
 import { fillEdgeKey } from "../doc/types";
 import { defaultPitch, threadLabel } from "../kernel/threads";
 import type { AxisFeature, AxisKind, AxisRef, ConnectFeature, EdgeFeature, EdgeRef, ExtrudeFeature, ExtrudeSource, FaceRef, FillFeature, FillToPlaneFeature, ThickenFeature, ImageFeature, LoftFeature, MoveFaceFeature, PathRef, PlaneDef, PlaneFeature, ReplaceFaceFeature, RevolveFeature, ScaleFaceFeature, ShellFeature, SketchFeature, SplitFeature, SweepFeature, TransformFeature, Vec3 } from "../doc/types";
-import { FRONT, GROUND, RIGHT, add, cross, dot, len, norm, niceStep, patternSpacing, roundSig, scale, startSize, sub, xDirFor } from "../geom";
+import { FRONT, GROUND, RIGHT, add, cross, dot, len, norm, niceStep, patternSpacing, roundSig, scale, startSize, stepFrom, sub, xDirFor } from "../geom";
 import type { PanelItem, ToolItem } from "../ui/ui";
 import { QuickActions } from "./quickActions";
 import { UNIT_MM, evaluate, fmtLen, units } from "../units";
@@ -624,7 +624,7 @@ export class ExtrudeOp extends FeatureOp<ExtrudeFeature> {
     const raw = d0 + axisDrag(this.app.view, add(this.frame.base, scale(this.frame.normal, d0)), this.frame.normal, from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
     this.typedInto("distance", "");
-    this.setDistance(Math.round(raw / step) * step);
+    this.setDistance(stepFrom(raw, d0, step));
     this.app.ui.setLabel(p.x, p.y, `${this.measure === "total" && this.thick ? "Total " : ""}${fmtLen(this.shown())}  · type a value`);
   }
 
@@ -1149,7 +1149,7 @@ export class EdgeOp extends FeatureOp<EdgeFeature> {
       this.render();
     }
     this.typedInto("radius", "");
-    this.setRadius(Math.max(step, Math.round(Math.abs(raw) / step) * step));
+    this.setRadius(r0 && Math.abs(raw - r0) < step / 2 ? Math.abs(r0) : Math.max(step, Math.round(Math.abs(raw) / step) * step));
     this.app.ui.setLabel(p.x, p.y, `${kind === "fillet" ? "Fillet" : "Chamfer"} ${fmtLen(this.feature.radius)}  · type a value`);
   }
 
@@ -1301,7 +1301,7 @@ export class RevolveOp extends FeatureOp<RevolveFeature> {
     const raw = dr.t0 + axisDrag(this.app.view, add(this.axisBase(), scale(d, dr.t0)), d, dr.from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
     this.typedInto("travel", "");
-    this.setTravel(Math.round(raw / step) * step);
+    this.setTravel(stepFrom(raw, dr.t0, step));
     this.app.ui.setLabel(p.x, p.y, `Travel ${fmtLen(this.feature.travel ?? 0)}  · type a value`);
   }
 
@@ -1649,7 +1649,7 @@ export class ShellOp extends FeatureOp<ShellFeature> {
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
     this.typedInto("thickness", "");
     // (A wall has some thickness: never less than a step.)
-    this.setThickness(Math.max(step, Math.round(raw / step) * step));
+    this.setThickness(Math.max(step, stepFrom(raw, dr.t0, step)));
     this.app.ui.setLabel(p.x, p.y, `Wall ${fmtLen(this.feature.thickness)}  · type a value`);
   }
 
@@ -2303,7 +2303,7 @@ export class TransformOp extends FeatureOp<TransformFeature> {
       const raw = pd.v0 + axisDrag(this.app.view, add(this.center, scale(this.dir, pd.v0)), this.dir, pd.from, p);
       const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
       this.typedInto("op.spacing", "");
-      this.setSpacing(Math.round(raw / step) * step || step);
+      this.setSpacing(stepFrom(raw, pd.v0, step) || step);
       this.app.ui.setLabel(p.x, p.y, `${fmtLen(o.spacing)} apart  · type a value`);
       return;
     }
@@ -2355,7 +2355,8 @@ export class TransformOp extends FeatureOp<TransformFeature> {
       // back to 0 at each new one), in steps of that.
       const dir = this.axes[part.i];
       const was = dot(dr.t0, dir);
-      const total = snap(was + axisDrag(view, dr.center, dir, dr.from, p));
+      const raw = was + axisDrag(view, dr.center, dir, dr.from, p);
+      const total = p.shift ? raw : stepFrom(raw, was, step);
       o.translate = add(offAxis(dr.t0, dir), scale(dir, total));
       this.boxAt(p, fmtLen(total));
     } else if (part.kind === "plane" || part.kind === "center") {
@@ -2796,7 +2797,8 @@ export class MoveFaceOp extends FeatureOp<MoveFaceFeature> {
     if (part.kind === "axis") {
       // (How far from where it started, as a body's: see TransformOp.)
       const dir = this.axes[part.i];
-      const total = snap(dot(dr.t0, dir) + axisDrag(view, dr.center, dir, dr.from, p));
+      const raw = dot(dr.t0, dir) + axisDrag(view, dr.center, dir, dr.from, p);
+      const total = p.shift ? raw : stepFrom(raw, dot(dr.t0, dir), step);
       f.translate = add(offAxis(dr.t0, dir), scale(dir, total));
       this.boxAt(p, fmtLen(total));
     } else if (part.kind === "center") {
@@ -3824,7 +3826,8 @@ export class PlaneMoveOp extends FeatureOp<PlaneFeature> {
     if (part.kind === "axis") {
       // (How far from where it started, as a body's: see TransformOp.)
       this.moved = [...dr.t0] as Vec3;
-      this.moved[part.i] = snap(dr.t0[part.i] + axisDrag(view, at, ax[part.i], dr.from, p));
+      const raw = dr.t0[part.i] + axisDrag(view, at, ax[part.i], dr.from, p);
+      this.moved[part.i] = p.shift ? raw : stepFrom(raw, dr.t0[part.i], step);
       this.boxAt(p, fmtLen(this.moved[part.i]));
     } else if (part.kind === "plane" || part.kind === "center") {
       // In the square's plane (the screen's for the centre).
@@ -4522,7 +4525,7 @@ export class PlaneOp extends FeatureOp<PlaneFeature> {
     const raw = dr.d0 + axisDrag(this.app.view, add(b.origin, scale(b.normal, dr.d0)), b.normal, dr.from, p);
     const step = niceStep(this.app.view.cam.worldPerPixel(this.app.view.height) * 4);
     this.typedInto("offset", "");
-    this.setOffset(Math.round(raw / step) * step);
+    this.setOffset(stepFrom(raw, dr.d0, step));
     this.app.ui.setLabel(p.x, p.y, `${fmtLen(this.feature.offset)}  · type a value`);
   }
 

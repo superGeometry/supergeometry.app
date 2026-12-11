@@ -110,3 +110,11 @@ export function niceStep(raw: number, k = UNIT_MM[units()]): number {
   const m = raw / k / p;
   return (m < 2 ? 1 : m < 7 ? 5 : 10) * p * k;
 }
+
+/**
+ * A dragged value: on the step nearest `raw`, or the value the drag began at while it is within half a step of it.
+ * (A typed 12.3, its arrow pressed and let go where it was, became 12.)
+ */
+export function stepFrom(raw: number, start: number, step: number): number {
+  return Math.abs(raw - start) < step / 2 ? start : Math.round(raw / step) * step;
+}
