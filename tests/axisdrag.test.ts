@@ -80,6 +80,23 @@ for (const [eye, axis] of [[[0, -1, 1], [0, 0, 1]], [[1, -1.7, 1], [0, 0, 1]], [
     if (Math.abs(got - by) > 1e-6) ringBad++, console.log(`FAIL ring about ${axis} seen from ${eye}: turned ${by} from ${from}, got ${got.toFixed(3)}`);
   }
 }
+// A ring seen 10 to 25 degrees from edge on, the finger going on straight up the screen from it, past the ring's
+// horizon: the turn goes on smoothly (it jumped by 30 to 140 degrees within 5 px where it changed from the point met
+// on the ring's plane to the angle on screen).
+for (const el of [10, 12, 15, 20, 25]) for (const at of [30, 60, 90]) {
+  const t = (el * Math.PI) / 180;
+  const view = fakeView([300 * Math.cos(t), 0, 300 * Math.sin(t)], [0, 0, 0]);
+  const r = view.cam.worldPerPixel() * 90;
+  const s0 = view.toScreen(new Vector3(r * Math.cos((at * Math.PI) / 180), r * Math.sin((at * Math.PI) / 180), 0))!;
+  let prev = 0;
+  let worst = 0;
+  for (let k = 1; k <= 160; k++) {
+    const got = ringTurn(view as never, [0, 0, 0], [0, 0, 1], ptr(s0[0], s0[1]), ptr(s0[0], s0[1] - k * 5));
+    worst = Math.max(worst, Math.abs(((got - prev + 540) % 360) - 180));
+    prev = got;
+  }
+  if (!(worst < 20)) ringBad++, console.log(`FAIL ring seen ${el} degrees from edge on, taken at ${at}: jumped ${worst.toFixed(1)} degrees in 5 px`);
+}
 console.log(ringBad ? `${ringBad} rings off the finger` : "ok   a turn ring follows the finger round, seen at a slant");
 
 // A scale handle (Scale, Scale Edge, Scale Face, Edit Freeform) pulled out along its axis: the point taken stays under

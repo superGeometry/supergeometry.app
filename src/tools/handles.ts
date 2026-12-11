@@ -348,21 +348,27 @@ export function ringTurn(view: Viewport, center: Vec3, axis: Vec3, from: ToolPoi
   const al = Math.hypot(axis[0], axis[1], axis[2]) || 1;
   const a = new Vector3(axis[0] / al, axis[1] / al, axis[2] / al);
   const c = new Vector3(...center);
+  const s = view.toScreen(c);
+  // (Edge on or not is told by the ring's centre, the same for the whole drag. Told by each point under the finger,
+  // the turn jumped by up to 140 degrees as the finger crossed from one way to the other, a ring seen 10 to 25
+  // degrees from edge on.)
+  const flat = !s || Math.abs(new Vector3(...view.pointerRay(s[0], s[1]).d).dot(a)) < 0.15;
   const on = (p: ToolPointer): Vector3 | null => {
     const r = view.pointerRay(p.x, p.y);
     const d = new Vector3(...r.d);
     const f = d.dot(a);
-    if (Math.abs(f) < 0.15) return null;
     const o = new Vector3(...r.o);
-    const w = o.addScaledVector(d, c.clone().sub(o).dot(a) / f).sub(c);
+    const t = Math.abs(f) > 1e-9 ? c.clone().sub(o).dot(a) / f : -1;
+    // Past the plane's horizon (the ray never meets it ahead): the way the plane runs off there, where the point met
+    // ran off to as the finger came up to it.
+    const w = t > 0 ? o.addScaledVector(d, t).sub(c) : d.addScaledVector(a, -f);
     return w.length() > 1e-12 ? w : null;
   };
-  const u = on(from);
-  const v = on(to);
+  const u = flat ? null : on(from);
+  const v = flat ? null : on(to);
   let deg: number;
   if (u && v) deg = (Math.atan2(u.clone().cross(v).dot(a), u.dot(v)) * 180) / Math.PI;
   else {
-    const s = view.toScreen(c);
     if (!s) return 0;
     const ang = (q: { x: number; y: number }) => Math.atan2(q.y - s[1], q.x - s[0]);
     // Screen y points down, so a turn counter-clockwise on screen is a negative atan2 change.
