@@ -1213,6 +1213,7 @@ export class RevolveOp extends FeatureOp<RevolveFeature> {
   constructor(app: AppContext, source: ExtrudeSource, existing?: RevolveFeature) {
     super(app, { ...app.store.newIdentity("revolve"), type: "revolve", source, axis: { origin: [0, 0, 0], dir: [0, 0, 1] }, angle: 360, mode: "auto", target: targetOf(app, source) }, existing);
     this.axisSet = !!existing;
+    this.undoKeeps = ["axisSet"];
     this.moreRegions = true;
     this.slots = [axisSlot(app, "Axis", () => (this.axisSet ? this.feature.axis : null), (a) => ((this.feature.axis = a), (this.axisSet = true)))];
   }
@@ -1332,6 +1333,7 @@ export class SweepOp extends FeatureOp<SweepFeature> {
   constructor(app: AppContext, source: ExtrudeSource, existing?: SweepFeature) {
     super(app, { ...app.store.newIdentity("sweep"), type: "sweep", source, path: { kind: "sketch", sketch: "", entities: [] }, mode: "auto", target: targetOf(app, source) }, existing);
     if (existing) this.path = existing.path;
+    this.undoKeeps = ["path"];
     this.moreRegions = true;
     this.slots = [pathSlot(app, () => this.path, (p) => ((this.path = p), (this.feature.path = p)))];
   }
@@ -1779,6 +1781,7 @@ export class TransformOp extends FeatureOp<TransformFeature> {
       if (o.kind === "circular") this.axis = o.axis;
       if (o.kind === "move" && o.rotate) this.axis = { origin: o.rotate.origin, dir: o.rotate.axis };
     }
+    this.undoKeeps = ["dir", "axis", "plane", "from", "to"];
     if (kind === "mirror") this.slots = [planeSlot(app, "Mirror plane", () => this.plane, (p) => ((this.plane = p), ((this.feature.op as { plane: PlaneDef }).plane = p)))];
     if (kind === "linear")
       this.slots = [directionSlot(app, "Direction", () => this.dir, (d) => ((this.dir = norm(d)), this.applyDir()))];
@@ -3086,6 +3089,7 @@ export class ScaleRefOp extends FeatureOp<TransformFeature> {
     super(app, { ...app.store.newIdentity("transform", "Scale"), type: "transform", bodies, copy: false, op: { kind: "scale", center: [0, 0, 0], factor: 1 } }, existing);
     const o = this.feature.op;
     if (o.kind === "scale" && o.ref) [this.a, this.b] = o.ref;
+    this.undoKeeps = ["a", "b"];
     this.slots = [
       pointSlot(app, "First point (stays put)", () => this.a, (p) => ((this.a = p), this.placed())),
       pointSlot(app, "Second point", () => this.b, (p) => ((this.b = p), this.placed())),
@@ -3903,6 +3907,7 @@ export class SplitOp extends FeatureOp<SplitFeature> {
   constructor(app: AppContext, body: string, existing?: SplitFeature, plane?: PlaneDef) {
     super(app, { ...app.store.newIdentity("split"), type: "split", body, plane: plane ?? { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] } }, existing);
     this.plane = existing && !existing.noPlane ? existing.plane : (plane ?? null);
+    this.undoKeeps = ["plane"];
     const f = this.feature;
     const first = planeSlot(app, "Split with", () => this.plane, (p) => ((this.plane = p), (f.plane = p), (f.noPlane = undefined)));
     // More planes at once (a body cut in slices).
@@ -4085,6 +4090,7 @@ export class FillToPlaneOp extends FeatureOp<FillToPlaneFeature> {
   constructor(app: AppContext, body: string, existing?: FillToPlaneFeature, plane?: PlaneDef) {
     super(app, { ...app.store.newIdentity("fillToPlane"), type: "fillToPlane", body, plane: plane ?? { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] } }, existing);
     this.plane = existing?.plane ?? plane ?? null;
+    this.undoKeeps = ["plane"];
     this.slots = [planeSlot(app, "Fill to", () => this.plane, (p) => ((this.plane = p), (this.feature.plane = p)))];
   }
 

@@ -187,7 +187,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     this.render();
     this.update();
     this.app.ui.focusPanel();
-    this.steps = [JSON.stringify(this.feature)];
+    this.steps = [this.snapshot()];
     this.redos = [];
     window.addEventListener("pointerdown", this.onDown, true);
     window.addEventListener("pointerup", this.onUp, true);
@@ -211,10 +211,23 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     window.setTimeout(() => this.record(), 0);
   };
 
+  /**
+   * The tool's own fields that hold what was picked beside the draft (an axis, a plane, a direction - the draft has
+   * a stand-in until then): Undo inside the tool puts them back with the draft. (Left as they were, an undone pick
+   * still showed as picked, and the step was made with the stand-in: a split along the XY plane, a turn about Z.)
+   */
+  protected undoKeeps: string[] = [];
+
+  /** The draft, and those fields, as a step. */
+  private snapshot(): string {
+    const self = this as unknown as Record<string, unknown>;
+    return JSON.stringify([this.feature, Object.fromEntries(this.undoKeeps.map((k) => [k, self[k] ?? null]))]);
+  }
+
   /** What the draft is now, as a step - if it differs from the last one. */
   private record(): void {
     if (this.restoring || !this.steps.length) return;
-    const now = JSON.stringify(this.feature);
+    const now = this.snapshot();
     if (now === this.steps[this.steps.length - 1]) return;
     this.steps.push(now);
     if (this.steps.length > 100) this.steps.shift();
@@ -234,8 +247,12 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     this.restoring = true;
     try {
       const f = this.feature as unknown as Record<string, unknown>;
+      const [draft, kept] = JSON.parse(step) as [Record<string, unknown>, Record<string, unknown>];
       for (const k of Object.keys(f)) delete f[k];
-      Object.assign(f, JSON.parse(step));
+      Object.assign(f, draft);
+      Object.assign(this, kept);
+      // (A pick taken back: the slot waits for it again, as it did.)
+      if (!this.slots[this.active]) this.active = this.slots.findIndex((s) => !s.filled());
       this.restored();
       this.render();
       this.update();
