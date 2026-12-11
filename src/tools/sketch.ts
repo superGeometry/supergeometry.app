@@ -2625,6 +2625,32 @@ export class SketchTool implements Tool {
       this.stroke = null;
       this.clearOverlays();
     }
+    // Picked points, curves or the gimbal being dragged, or a Trim swipe: the sketch as it was before it, no step. (It
+    // stayed half moved in the project, kept when the sketch was closed, and the tool went on as if still dragging.)
+    if (this.sdrag || this.swipe) {
+      this.sdrag = null;
+      this.swipe = null;
+      this.dragBase = null;
+      this.dropOn = null;
+      this.app.store.cancelLive();
+      this.app.setHover(null);
+      this.gimbal?.setHot(null);
+      this.refreshGimbal();
+    }
+    // The pattern's or the scale's arrows, the offset's, an arc's bend: let go, nothing placed. (They went on
+    // following the next finger to touch.)
+    if (this.patDrag) {
+      this.patDrag.moved = true;
+      this.endPatternDrag();
+    }
+    if (this.scaleDrag) {
+      this.edit.factor = this.scaleDrag.f0;
+      this.app.ui.updatePanelValues([this.edit.factor]);
+      this.scaleDrag = null;
+      this.refreshGimbal();
+    }
+    if (this.offsetGrip) this.offsetGrip.dragging = false;
+    this.arcBend = null;
     // The first point was being dragged out: it isn't placed either.
     if (this.dragging && !this.pressPlace && this.pts.length === 1) this.pts = [];
     this.pressPlace = false;

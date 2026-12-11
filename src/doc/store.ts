@@ -381,6 +381,14 @@ export class DocStore {
     this.transientBase = null;
   }
 
+  /** A live edit called off (a drag broken off): the document as it was before it began, no step to undo. */
+  cancelLive(): void {
+    if (this.transientBase === null) return;
+    this.dropLive();
+    this.problems = resolveDoc(this.doc);
+    this.listeners.forEach((fn) => fn());
+  }
+
   undo(): void {
     if (!this.undoStack.length) return;
     this.dropLive();
