@@ -32,7 +32,7 @@ import { KernelClient } from "./kernel/client";
 import type { ExportFormat, RegenResult } from "./kernel/protocol";
 import { settings } from "./settings";
 import { dimVariables, PinLayer } from "./tools/annotate";
-import { MeasureTool, remeasured } from "./tools/measure";
+import { MeasureTool, gonePin, remeasured } from "./tools/measure";
 import { BimTool } from "./bim/bimTool";
 import { openSheet } from "./bim/sheet";
 import { openDrawing } from "./bim/drawing";
@@ -729,9 +729,11 @@ export class App implements AppContext {
     // were when the project last kept them.)
     const out = src.map((p) => {
       const last = this.pinTrack.get(p);
+      // (Not built yet, on opening: as kept, not gone.)
+      if (!this.result) return p;
       const now = remeasured(this.view, last ? { ...p, of: last } : p);
       if (now?.of) this.pinTrack.set(p, now.of);
-      return now ?? p;
+      return now ?? gonePin(p);
     });
     this.pinsNow = { src, result: this.result, units: this.store.doc.units, out };
     return out;

@@ -361,6 +361,15 @@ export function remeasured(view: Viewport, pin: PinDef): PinDef | null {
 }
 
 /**
+ * A pinned measurement that could not be measured again (remeasured gave null) as shown: one whose pick is not there
+ * any more stays pinned and says it is gone, with what it was (it went on showing its old value as if it were still
+ * so); an older one with nothing to measure from, as it was pinned.
+ */
+export function gonePin(pin: PinDef): PinDef {
+  return pin.of?.length && pin.name ? { ...pin, text: `Gone (was ${pin.text})` } : pin;
+}
+
+/**
  * How big a body is (the diagonal of its box): what "near" and "far" are measured against on it. Kept by its mesh's
  * corners: a body a step did not change keeps them, even as another object under another name.
  */

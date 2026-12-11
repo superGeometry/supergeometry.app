@@ -296,6 +296,9 @@ const near = (a: number, b: number, tol = 1e-3) => Math.abs(a - b) < tol;
   check("a pin between two corners, another edge then rounded: still 22.361 between the same corners", again?.text === "22.361 mm", again?.text);
   const { view: v3 } = await viewWith([...block("A", 20, 20, 10), { id: "f", name: "f", type: "fillet", radius: 3, edges: [{ body: "A", mid: [20, 20, 5], dir: [0, 0, 1], length: 10 }, { body: "A", mid: [20, 10, 10], dir: [0, 1, 0], length: 20 }, { body: "A", mid: [10, 20, 10], dir: [1, 0, 0], length: 20 }] }, ...block("B", 10, 10, 10, [40, 0, 0])]);
   check("... its corner rounded away: the pin's pick is gone, not another corner", remeasured(v3, pin as any) === null, remeasured(v3, pin as any)?.text);
+  // (Shown as it was pinned, as if still so: it now says it is gone, and stays pinned.)
+  const { gonePin } = await import("../src/tools/measure");
+  check("... shown as gone, with what it was", gonePin(pin as any).text === "Gone (was 22.361 mm)" && gonePin({ text: "5 mm", at: [0, 0, 0] } as any).text === "5 mm", gonePin(pin as any).text);
 }
 // Small lengths in a project in metres or feet: a 0.3 mm gap said 0 m. Three figures below 1, as areas and volumes.
 {
