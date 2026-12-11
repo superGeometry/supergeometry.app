@@ -4005,9 +4005,12 @@ export class SketchTool implements Tool {
     this.addPoint(s.uv, count);
   }
 
-  /** Text placed, its box not focused yet: a letter typed now is the text's (see key), not a shortcut. */
+  /**
+   * Text placed, its box not focused yet, or a size being typed while drawing (25 in, 2*wall): a letter typed now is
+   * the text's (see key), not a shortcut.
+   */
   get takesText(): boolean {
-    return this.kind === "text" && this.pts.length === 1;
+    return (this.kind === "text" && this.pts.length === 1) || (!!this._typing?.active && this.phase === "draw" && this.pts.length > 0 && !this.dragging);
   }
 
   key(e: KeyboardEvent): boolean {

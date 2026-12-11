@@ -392,4 +392,20 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   app.ui.offered = () => [];
   h.app.setTool(null);
 }
+// A size typed while drawing a line, with a shortcut set by hand: with Spline given Q, "25 in" lost its i (Spline's old
+// key).
+{
+  const { customKeys } = await import("../src/ui/keymap");
+  const { SketchTool } = await import("../src/tools/sketch");
+  app.keyRunner = new KeyRunner(() => App.prototype.keyCommands.call(app), () => (h.tool instanceof SketchTool ? "sketch" : "model"));
+  const t: any = new SketchTool(app, { plane: kit.XY(), kind: "line" });
+  t.enter = t.exit = t.refreshPreview = t.setHint = t.applyLock = () => {};
+  h.app.setTool(t);
+  t.pts = [[0, 0]];
+  customKeys.set("sketch:Spline", "Q");
+  for (const ch of "25 in") press(ch);
+  check("Spline given Q, \"25 in\" typed while drawing a line: all of it is the size", t._typing?.text === "25 in" && t.kind === "line", [t._typing?.text, t.kind]);
+  customKeys.set("sketch:Spline", null);
+  h.app.setTool(null);
+}
 done();

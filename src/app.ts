@@ -2166,8 +2166,9 @@ export class App implements AppContext {
     if (e.key === "Escape" && this.help?.isOpen) return;
     // Shortcuts set by hand (Settings > Controls > Custom) come first: one runs its command, the start of a longer
     // one waits for the rest, and the app's own key of a command that was given another does nothing.
-    // (Not a letter typed as a sketch's text straight after placing it: with Line given K, "Kettle" switched to Line
-    // at the K and lost the l, Line's old key.)
+    // (Not a letter typed as a sketch's text straight after placing it, or into a size typed while drawing: with Line
+    // given K, "Kettle" switched to Line at the K and lost the l, Line's old key; with Spline given Q, "25 in" lost
+    // its i.)
     const asText = this.tool instanceof SketchTool && this.tool.takesText && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
     const stroke = this.input.dragging || asText ? null : strokeOf(e);
     if (stroke && this.keyRunner.press(stroke)) {
