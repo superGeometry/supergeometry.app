@@ -4006,6 +4006,14 @@ export class ConnectOp extends FeatureOp<ConnectFeature> {
     return !!this.feature.faces[0] && !!this.feature.faces[1];
   }
 
+  /** From and To the same face: refused at the tick in the panel's words, the tool open (it saved the failing step). */
+  protected done(): void {
+    const [a, b] = this.feature.faces;
+    const same = !!a && !!b && a.body === b.body && Math.hypot(...sub(a.center, b.center)) < 1e-6 && dot(a.normal, b.normal) > 1 - 1e-9;
+    if (same) return void this.app.ui.toast("Pick two different faces to connect");
+    super.done();
+  }
+
   protected hint(): string {
     return this.feature.guide
       ? "The bridge runs along the guide from face to face. Size: how big it is against the faces."
