@@ -245,13 +245,21 @@ export class CameraController {
         const sy = (1 - v.dot(up) / (depth * tanV)) / 2;
         x0 = Math.min(x0, sx), x1 = Math.max(x1, sx), y0 = Math.min(y0, sy), y1 = Math.max(y1, sy);
       }
+      // A box that spans less on screen than the least size it is given across (a point, a line seen end on): framed
+      // as first worked out. (Corrected, it spanned nothing however close: the view was taken ever closer, to 1e-64 mm,
+      // or past the line's near end.)
+      if (x1 - x0 < (s * 0.02) / (near * tanH) && y1 - y0 < (s * 0.02) / (near * tanV)) break;
       const k = Math.max((x1 - x0) / (fw / 1.12), (y1 - y0) / (fh / 1.12), 1e-6, noZoomIn ? to.distance / dest.distance : 0);
       const dx = (x0 + x1) / 2 - fx, dy = (y0 + y1) / 2 - fy;
       if (Math.abs(k - 1) < 0.01 && Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) break;
       // The extremes are mostly the near corners: they move by the shift over their own depth.
       dest.target.addScaledVector(right, dx * 2 * near * tanH).addScaledVector(up, -dy * 2 * near * tanV);
-      dest.distance *= k;
+      // (In perspective the nearest corners are what grow and shrink on screen: the view goes nearer or farther by their
+      // depth, not by the whole distance. Scaled by the whole distance, a tall post seen from the top was thrown
+      // kilometres away, or the camera put inside it, and a ruler seen from a little below was left small.)
+      dest.distance += (k - 1) * (this.ortho ? dest.distance : near);
     }
+    if (noZoomIn) dest.distance = Math.max(dest.distance, to.distance);
     if (animate) this.go(dest);
     else this.applyState(dest);
   }

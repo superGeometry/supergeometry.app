@@ -28,11 +28,17 @@ const boxes: [string, Box3][] = [
   ["closet", new Box3(new Vector3(0, 0, 0), new Vector3(800, 500, 1800))],
   ["screw", new Box3(new Vector3(-8, -8, 0), new Vector3(8, 8, 40))],
   ["plate", new Box3(new Vector3(-100, -100, 0), new Vector3(100, 100, 2))],
+  // (Tall and thin, seen from the top in perspective: the view was thrown kilometres away, or into the pole.)
+  ["post", new Box3(new Vector3(0, 0, 0), new Vector3(10, 10, 1000))],
+  ["rod", new Box3(new Vector3(-1, -1, -500), new Vector3(1, 1, 500))],
 ];
 const views: [string, number, number][] = [
   ["iso", -60, 30],
   ["top", -90, 89.99],
   ["front", -90, 0],
+  // (A ruler seen from a little below on a wide screen was left at a fifth of the space.)
+  ["from below", 10, -20],
+  ["high", -30, 60],
 ];
 
 for (const [sn, W, H, px] of screens)
@@ -61,4 +67,18 @@ for (const [sn, W, H, px] of screens)
         if (!ok) check(`${bn} on ${sn}, ${vn}${ortho ? " ortho" : ""}`, false, `x ${x0.toFixed(0)}–${x1.toFixed(0)} of ${px[0]}–${W - px[1]}, y ${y0.toFixed(0)}–${y1.toFixed(0)} of ${px[2]}–${H - px[3]}, fills ${(fill * 100).toFixed(0)} %`);
       }
 check("every model fits the free area on every screen, view and projection", failed === 0);
+
+// A point, and a line seen end on from the top: nothing across on screen. The view was taken ever closer (to 1e-64 mm),
+// in perspective past the line's near end. Now framed at the least size a box is given (0.005 mm across).
+for (const ortho of [false, true]) {
+  const c = new CameraController(1);
+  c.animate = false;
+  c.setOrtho(ortho);
+  c.fit(new Box3(new Vector3(5, 5, 5), new Vector3(5, 5, 5)), false);
+  check(`a point${ortho ? " ortho" : ""}: framed close, not at nothing`, c.distance > 1e-4 && c.distance < 1e-3, `${c.distance}`);
+  c.lookAlong([0, 0, 1]);
+  c.fit(new Box3(new Vector3(0, 0, 0), new Vector3(0, 0, 40)), false);
+  // (Orthographic draws what is behind the camera too: there only how close counts.)
+  check(`a vertical line from the top${ortho ? " ortho" : ""}: ${ortho ? "framed close" : "the camera above its top end"}`, (ortho ? c.distance > 1e-4 : c.camera.position.z > 40) && c.distance < 30, `${c.camera.position.z} ${c.distance}`);
+}
 process.exit(failed ? 1 : 0);
