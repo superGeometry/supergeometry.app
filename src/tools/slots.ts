@@ -204,6 +204,8 @@ export function pathEmpty(p: PathRef | null | undefined): boolean {
 }
 
 export function pathSlot(app: AppContext, get: () => PathRef | null, set: (p: PathRef) => void): Slot {
+  // The body edges tapped into it, to show them picked (a path of edges showed nothing as picked).
+  const tapped = new Map<string, Sel>();
   return {
     label: "Path",
     multi: true,
@@ -220,7 +222,7 @@ export function pathSlot(app: AppContext, get: () => PathRef | null, set: (p: Pa
       const p = get();
       if (!p) return [];
       if (p.kind === "sketch") return p.entities.map((entity) => ({ kind: "curve", sketch: p.sketch, entity }) as Sel);
-      return [];
+      return p.edges.flatMap((e) => tapped.get(JSON.stringify(e)) ?? []);
     },
     accept(hit) {
       const p = get();
@@ -245,6 +247,7 @@ export function pathSlot(app: AppContext, get: () => PathRef | null, set: (p: Pa
         // (Tapped again, it is left out, as a curve is: it was put in the path twice, and the sweep failed.)
         const same = (e: EdgeRef) => JSON.stringify(e) === JSON.stringify(ref);
         const edges: EdgeRef[] = p?.kind === "edges" ? (p.edges.some(same) ? p.edges.filter((e) => !same(e)) : [...p.edges, ref]) : [ref];
+        tapped.set(JSON.stringify(ref), { kind: "edge", body: hit.body, edge: hit.edge });
         set({ kind: "edges", edges });
         return true;
       }
@@ -260,13 +263,15 @@ export function pathSlot(app: AppContext, get: () => PathRef | null, set: (p: Pa
  */
 export function curvesSlot(app: AppContext, label: string, get: () => PathRef[], set: (p: PathRef[]) => void, optional = false): Slot {
   const count = () => get().reduce((n, p) => n + (p.kind === "sketch" ? p.entities.length : p.edges.length), 0);
+  // The body edges tapped into it, to show them picked (they showed nothing as picked).
+  const tapped = new Map<string, Sel>();
   return {
     label,
     multi: true,
     describe: () => (count() ? `${count()} curve${count() > 1 ? "s" : ""}` : optional ? "None" : "Tap curves or edges"),
     filled: () => optional || count() > 0,
     pick: { profiles: false, curves: true, planes: false, axes: false },
-    shows: () => get().flatMap((p) => (p.kind === "sketch" ? p.entities.map((entity) => ({ kind: "curve", sketch: p.sketch, entity }) as Sel) : [])),
+    shows: () => get().flatMap((p) => (p.kind === "sketch" ? p.entities.map((entity) => ({ kind: "curve", sketch: p.sketch, entity }) as Sel) : p.edges.flatMap((e) => tapped.get(JSON.stringify(e)) ?? []))),
     get presets() {
       return count() ? [{ label: "Clear", apply: () => set([]) }] : [];
     },
@@ -283,6 +288,7 @@ export function curvesSlot(app: AppContext, label: string, get: () => PathRef[],
       if (hit.kind === "edge") {
         const ref = edgeRefOf(app, hit);
         if (!ref) return false;
+        tapped.set(JSON.stringify(ref), { kind: "edge", body: hit.body, edge: hit.edge });
         // One path per body (its face is found from its own body).
         const i = paths.findIndex((p) => p.kind === "edges" && p.edges[0]?.body === ref.body);
         if (i < 0) return set([...paths, { kind: "edges", edges: [ref] }]), true;

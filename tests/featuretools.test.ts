@@ -702,4 +702,26 @@ function appWith(features: any[]) {
   setVariables([]);
 }
 
+// ---- Body edges tapped into a Sweep's path or a Fill's boundary show as picked, and tapped again they do not.
+// (Only sketch curves showed: a path of edges showed nothing picked.)
+{
+  const { FillOp } = await import("../src/tools/ops");
+  const P = sketch("P", YZ(0), [circle("c", 0, 20, 1)]);
+  const s = appWith([...block("B", 40, 30, 20), P]);
+  const B = (await s.build()).bodies[0];
+  let shown: any[] = [];
+  s.app.setSelection = (x: any[]) => (shown = x);
+  const e = B.edges.findIndex((x: any) => Math.abs(x.mid[2] - 20) < 1e-6 && Math.abs(x.dir[0]) > 0.99 && x.mid[1] < 1);
+  s.app.view.pick = () => ({ kind: "edge", body: "B", edge: e, point: B.edges[e].mid });
+  for (const op of [new SweepOp(s.app, profile("P", (P as any).entities)), new FillOp(s.app, [])] as any[]) {
+    s.open(op);
+    op.tap({ x: 0, y: 0, type: "mouse", tol: 4 });
+    const lit = shown.some((x) => x.kind === "edge" && x.edge === e);
+    op.tap({ x: 0, y: 0, type: "mouse", tol: 4 });
+    const after = shown.some((x) => x.kind === "edge" && x.edge === e);
+    check(`${op.feature.type}: an edge of a body tapped into it shows picked, tapped again it does not`, lit && !after, { lit, after });
+    s.app.setTool(null);
+  }
+}
+
 done();
