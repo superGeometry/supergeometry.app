@@ -3406,7 +3406,7 @@ export class SketchTool implements Tool {
     const dr = this.sdrag!;
     if (dr.kind === "lift") {
       const view = this.app.view;
-      const step = niceStepOf(view.cam.worldPerPixel(view.height) * 4);
+      const step = this.moveStep();
       const raw = axisDrag(view, dr.origin, this.plane!.normal, dr.from, p);
       const dz = p.shift ? raw : Math.round(raw / step) * step;
       this.liftPoints(dr.pts, dz);
@@ -3443,7 +3443,7 @@ export class SketchTool implements Tool {
     if (this.typing.active) return;
     const view = this.app.view;
     const plane = this.plane!;
-    const step = niceStepOf(view.cam.worldPerPixel(view.height) * 4);
+    const step = this.moveStep();
     const snap = (v: number) => (p.shift ? v : Math.round(v / step) * step);
     if (dr.part.kind === "ring") {
       const c = sketchToWorld(plane, dr.center).toArray() as Vec3;
@@ -3462,6 +3462,16 @@ export class SketchTool implements Tool {
     else d = this.snapDrop(dr.refs, [snap(d[0]), snap(d[1])], p);
     this.applyGimbal(d, 0);
     this.app.ui.setLabel(p.x, p.y, this.dropOn ? "Joins here" : `${fmtLen(Math.hypot(...d))}  · type a value`);
+  }
+
+  /**
+   * How far a drag of the gimbal's arrows or of the arrow off the plane goes at a time: the grid's size where it is
+   * locked (Settings), else a round step for the zoom. (It went by the zoom with the grid locked too: what was moved
+   * left the grid's lines.)
+   */
+  private moveStep(): number {
+    const view = this.app.view;
+    return settings.value.gridLocked && settings.value.gridStep > 0 ? settings.value.gridStep : niceStepOf(view.cam.worldPerPixel(view.height) * 4);
   }
 
   /** Move the gimbal's selection by d (sketch units) and/or rotate it about its centre. */

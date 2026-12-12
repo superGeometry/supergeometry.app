@@ -551,4 +551,26 @@ for (const how of ["trim", "trim rectangle", "fillet rectangle"]) {
   check("Undo while a corner is dragged: the last shape is gone and stays gone, the corner where it was", kinds === "line,line,line,line" && !!lineAt(A, [0, 0], [20, 0]) && A.store.undoStack.length === u0 - 1 && A.store.redoStack.length === 1, { kinds, steps: A.store.undoStack.length - u0 });
 }
 
+// ---- The grid locked (Settings): the sketch gimbal's arrows move by the grid's size, as the drawing tools go by it.
+// (They stepped by the zoom: 10 px a millimetre here gives half millimetres, and what was moved left the grid's lines.)
+{
+  const A = makeApp();
+  A.open(new SketchTool(A.app, { plane: XY as any }));
+  const t: any = A.tool;
+  const slide = (to: number) => {
+    t.sdrag = { kind: "gimbal", part: { kind: "axis", i: 0 }, from: A.P(0, 0), refs: [], center: [0, 0], last: { d: [0, 0], ang: 0 } };
+    t.dragGeometry(A.P(to, 0));
+    const d = t.sdrag.last.d[0];
+    t.sdrag = null;
+    return d;
+  };
+  const free = slide(3.3);
+  settings.value.gridLocked = true;
+  settings.value.gridStep = 2;
+  const locked = slide(3.3);
+  settings.value.gridLocked = false;
+  settings.value.gridStep = 1;
+  check("an arrow of the sketch gimbal dragged 3.3 mm: by the zoom 3.5, with a 2 mm grid locked 4", Math.abs(free - 3.5) < 1e-9 && Math.abs(locked - 4) < 1e-9, { free, locked });
+}
+
 done();
