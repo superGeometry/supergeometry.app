@@ -2542,7 +2542,11 @@ export class App implements AppContext {
       bodies: () => this.view.bodyList.map((b) => b.id),
       eye: () => this.view.cam.camera.position,
       newProject: () => this.newProject(),
-      setUp: () => (sketchVariant("circle", "center"), sketchSides(6)),
+      setUp: () => {
+        const circle = sketchVariant("circle", "center");
+        const sides = sketchSides(6);
+        return () => (circle && sketchVariant("circle", circle), sketchSides(sides));
+      },
       closePanels: () => (this.ui.toggleHistory(false), this.items.toggle(false)),
       zoomTo: (mm, px) => {
         const now = this.view.cam.worldPerPixel(this.view.height);

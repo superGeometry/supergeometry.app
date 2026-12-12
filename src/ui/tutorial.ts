@@ -34,8 +34,11 @@ export interface TutorialHost {
   eye(): Vector3;
   /** A new, empty project, its first sketch open on the floor. */
   newProject(): Promise<void>;
-  /** The drawing tools as the tutorial's taps expect them: a circle by its centre, a polygon of six sides. */
-  setUp(): void;
+  /**
+   * The drawing tools as the tutorial's taps expect them: a circle by its centre, a polygon of six sides. Gives what
+   * puts them back as they were.
+   */
+  setUp(): () => void;
   /** Items and History put away (a phone has no room for them and the card). */
   closePanels(): void;
   /** The view brought as near as shows `mm` of the model in `px` of the screen. */
@@ -223,7 +226,7 @@ export class Tutorial {
     } finally {
       this.starting = false;
     }
-    this.host.setUp();
+    this.putBack = this.host.setUp();
     this.host.closePanels();
     // The same bolt on every screen: the view as near as makes its rod's 5 mm radius 52 px - a spot a finger
     // finds, and the grid's squares 1 mm, so the tap lands on 5 exactly. (At a phone's own zoom the same 52 px
@@ -251,6 +254,13 @@ export class Tutorial {
   }
 
   private tick = 0;
+  /** The circle's way and the polygon's sides as they were before (the tutorial set them for its own taps). */
+  private putBack: (() => void) | null = null;
+  /** The drawing tools as they were before the tutorial: once, at its end or when it is left. */
+  private restore(): void {
+    this.putBack?.();
+    this.putBack = null;
+  }
   /** The rod's circle is drawn: the view is the beginner's from then on. */
   private zoomed = false;
 
@@ -262,6 +272,9 @@ export class Tutorial {
     window.removeEventListener("keydown", this.onKey, true);
     for (const type of Tutorial.GATED) window.removeEventListener(type, this.gate, { capture: true });
     this.host.plainTaps(false);
+    // (The circle drawn by its centre and the polygon of six sides were the tutorial's: what the person had is back.
+    // A circle by three points, say, was by its centre for good after the tutorial.)
+    this.restore();
     this.through.clear();
     this.touching = this.pressing = this.clickable = false;
     this.open = [];
@@ -540,6 +553,7 @@ export class Tutorial {
         window.removeEventListener("keydown", this.onKey, true);
         for (const type of Tutorial.GATED) window.removeEventListener(type, this.gate, { capture: true });
         this.host.plainTaps(false);
+        this.restore();
         this.show("An M10 bolt and its nut, in their real sizes and ready to print: the nut's thread is 0.2 mm bigger all round, so it turns. Drag to look at them, pinch or use the wheel to zoom. You can export them now, from File.", "Done", [], "Finish");
       }
       return;

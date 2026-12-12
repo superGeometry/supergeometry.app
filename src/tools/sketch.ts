@@ -208,16 +208,20 @@ try {
 } catch {
   /* nothing saved, or no storage */
 }
-/** A tool's way of drawing set from outside (the tutorial's rectangle is drawn corner to corner). */
-export function sketchVariant(tool: string, way: string): void {
-  if (!VARIANTS[tool]?.includes(way)) return;
+/** A tool's way of drawing set from outside (the tutorial's circle is drawn from its centre). Gives the way it had. */
+export function sketchVariant(tool: string, way: string): string | undefined {
+  const was = (memory as unknown as Record<string, string>)[tool];
+  if (!VARIANTS[tool]?.includes(way)) return was;
   (memory as unknown as Record<string, string>)[tool] = way;
   storeVariants();
+  return was;
 }
 
-/** How many sides Polygon draws, set from outside (the tutorial's bolt head is a hexagon). */
-export function sketchSides(n: number): void {
+/** How many sides Polygon draws, set from outside (the tutorial's bolt head is a hexagon). Gives the number it had. */
+export function sketchSides(n: number): number {
+  const was = memory.sides;
   memory.sides = n;
+  return was;
 }
 
 function storeVariants(): void {
