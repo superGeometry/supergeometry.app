@@ -53,7 +53,7 @@ import { Vector3 } from "three";
 import { SketchTool, sketchSides, sketchVariant } from "./tools/sketch";
 import { Tutorial, type TutorialHost } from "./ui/tutorial";
 import { AssemblyTool } from "./assembly/assemblyTool";
-import { mergedRef } from "./assembly/joints";
+import { mergedRef, mirroredSince } from "./assembly/joints";
 import { definedCurves } from "./sketch/constraints";
 import { keepSizes } from "./doc/unitChange";
 import { bodiesOf, edgeRefOf, edgesOfFace, faceRefOf, profileHolding, samePickIn, sameSel, sourceFrame, sourcesOf, type AppContext, type Sel, type Tool } from "./tools/tool";
@@ -1678,7 +1678,8 @@ export class App implements AppContext {
       d.historyGroups = undefined;
       // The faces the joints were picked by, as they are now, made by the body's own step from here on.
       const merged = (r: FaceRef | undefined) => (r ? mergedRef(this.view.body(r.body)?.faces, r, renamed.get(r.body) ?? r.body) : r);
-      d.joints = d.joints?.map((j) => ({ ...j, refA: merged(j.refA), refB: merged(j.refB) }));
+      // (Mirrored since it was made: turned the mirrored way for good, the mirror steps being gone.)
+      d.joints = d.joints?.map((j) => ({ ...j, refA: merged(j.refA), refB: merged(j.refB), ...(j.mirrors ? { ...mirroredSince(j, features), mirrors: [] } : {}) }));
       renameBodies(d, renamed);
     });
     this.ui.toast(`History merged: ${made.length} bod${made.length === 1 ? "y" : "ies"}${keepSketches ? ", the sketches kept" : ""}`);

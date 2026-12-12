@@ -15,7 +15,7 @@ import { axisDrag } from "../tools/handles";
 import { roundAxis } from "../tools/select";
 import { faceRefOf, type AppContext, type Tool } from "../tools/tool";
 import { inverse, penetrates, Solid } from "./contact";
-import { apply, driverOf, effective, faceOfRef, JOINT_NAMES, newJointName, poseWithout, present, propose, solve, threadFor, tree, mul, turn, turnAxis, type Joint, type JointType, type Mat4, type PickLine } from "./joints";
+import { apply, driverOf, effective, faceOfRef, JOINT_NAMES, mirroredSince, mirrorsOf, newJointName, poseWithout, present, propose, solve, threadFor, tree, mul, turn, turnAxis, type Joint, type JointType, type Mat4, type PickLine } from "./joints";
 
 interface Pick {
   body: string;
@@ -160,8 +160,10 @@ export class AssemblyTool implements Tool {
     const i = this.faceOf(j.refA);
     const line = i === null ? null : this.pickOf(j.refA.body, i).line;
     if (!line) return j;
-    const flipped = dot(norm(line.dir), norm(j.axis)) < 0;
-    return { ...j, origin: line.origin, axis: flipped ? scale(norm(line.dir), -1) : norm(line.dir) };
+    // (Both parts mirrored in place since the joint was made: it turns the mirrored way.)
+    const want = mirroredSince(j, this.app.store.doc.features);
+    const flipped = dot(norm(line.dir), want.axis) < 0;
+    return { ...j, origin: line.origin, axis: flipped ? scale(norm(line.dir), -1) : norm(line.dir), left: want.left };
   }
 
   /**
@@ -415,7 +417,8 @@ export class AssemblyTool implements Tool {
     const refB = faceRefOf(this.app, a.line ? b : a) ?? undefined;
     // (A screw on a left-hand thread: its hand too.)
     const left = p.type === "screw" && thread.left;
-    const joint: Joint = { id: uid(), name: newJointName(this.joints), type: p.type, a: a.body, b: b.body, origin: p.origin, axis: p.axis, ...(p.pitch ? { pitch: p.pitch } : {}), ...(left ? { left } : {}), ...(refA ? { refA } : {}), ...(refB ? { refB } : {}) };
+    const mirrors = mirrorsOf(this.app.store.doc.features, refA?.body ?? a.body).map((m) => m.id);
+    const joint: Joint = { id: uid(), name: newJointName(this.joints), type: p.type, a: a.body, b: b.body, origin: p.origin, axis: p.axis, ...(p.pitch ? { pitch: p.pitch } : {}), ...(left ? { left } : {}), ...(refA ? { refA } : {}), ...(refB ? { refB } : {}), mirrors };
     this.change((js) => js.push(joint));
     this.first = null;
     this.app.setSelection([]);

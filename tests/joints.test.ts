@@ -2,7 +2,7 @@
 // Assemblies: where bodies are when their joints move. A joint's value is how far it is from where the bodies were
 // modelled; all at 0 is the model as built.
 import type { Vec3 } from "../src/doc/types";
-import { apply, driverOf, effective, faceOfRef, mergedRef, newJointName, present, propose, solve, threadFor, tree, turnAxis, type Joint } from "../src/assembly/joints";
+import { apply, driverOf, effective, faceOfRef, mergedRef, mirroredSince, newJointName, present, propose, solve, threadFor, tree, turnAxis, type Joint } from "../src/assembly/joints";
 
 let failed = 0;
 const check = (name: string, ok: boolean, info: unknown = "") => {
@@ -284,6 +284,28 @@ const J = (id: string, type: Joint["type"], a: string, b: string, origin: Vec3, 
   const after = mergedRef(plate(50).map((f) => ({ ...f, area: 94.2 })), ref, "P");
   check("merged with its hole moved to 50: still that hole, not the one at 40 nor none", faceOfRef(merged(plate(50)), after) === 1 && faceOfRef(merged(plate(50)), ref) === null, after);
   check("merged with its hole switched off: still none", faceOfRef(merged(plate(null)), mergedRef(plate(null).map((f) => ({ ...f, area: 1 })), ref, "P")) === null);
+}
+
+// ---- both parts mirrored in place after the joint was made: the hinge swings as the mirror image of before
+{
+  const mirror = (id: string, normal: Vec3) => ({ id, name: id, type: "transform", bodies: ["P", "pin"], copy: false, op: { kind: "mirror", plane: { origin: [0, 0, 0], normal, xDir: [0, 1, 0] } } }) as any;
+  const hinge = J("h", "hinge", "P", "pin", [20, 10, 0], [0, 0, 1], { mirrors: [] });
+  const tip = apply(solve([hinge], ["P", "pin"], { h: 90 }).get("pin")!, [50, 10, 11]);
+  const m = mirroredSince(hinge, [mirror("M", [1, 0, 0])]);
+  const mirrored = { ...hinge, origin: [-20, 10, 0] as Vec3, axis: m.axis };
+  const mtip = apply(solve([mirrored], ["P", "pin"], { h: 90 }).get("pin")!, [-50, 10, 11]);
+  check("mirrored across x = 0: the arm at 90 is where the mirror image of the old one is", near(tip, [20, 40, 11], 1e-9) && near(mtip, [-20, 40, 11], 1e-9), [tip, mtip]);
+  const mz = mirroredSince(hinge, [mirror("M", [0, 0, 1])]);
+  check("mirrored across z = 0 (its own line turned over): the same turn as before seen from below", near(mz.axis, [0, 0, 1]), mz.axis);
+  check("mirrored twice: as it was", near(mirroredSince(hinge, [mirror("M", [1, 0, 0]), mirror("N", [0, 1, 0])]).axis, [0, 0, 1]));
+  check("a mirror made before the joint changes nothing", near(mirroredSince({ ...hinge, mirrors: ["M"] }, [mirror("M", [1, 0, 0])]).axis, [0, 0, 1]));
+  check("a joint saved before mirrors were kept: as it was", near(mirroredSince({ ...hinge, mirrors: undefined }, [mirror("M", [1, 0, 0])]).axis, [0, 0, 1]));
+  check("a mirror switched off changes nothing", near(mirroredSince(hinge, [{ ...mirror("M", [1, 0, 0]), suppressed: true }]).axis, [0, 0, 1]));
+  const slide = J("s", "slide", "P", "pin", [0, 0, 0], [1, 0, 0], { mirrors: [] });
+  check("a slide mirrored across its line's square: slides the mirrored way", near(mirroredSince(slide, [mirror("M", [1, 0, 0])]).axis, [-1, 0, 0]));
+  const screw = J("n", "screw", "P", "pin", [0, 0, 0], [0, 0, 1], { pitch: 1.5, mirrors: [] });
+  const ms = mirroredSince(screw, [mirror("M", [1, 0, 0])]);
+  check("a screw mirrored: its thread changes hand, and it still goes the mirrored way along", ms.left === true && near(apply(solve([{ ...screw, ...ms }], ["P", "pin"], { n: 90 }).get("pin")!, [-8, 0, 0]), [0, 8, 0.375], 1e-9), ms);
 }
 
 console.log(failed ? `${failed} FAILED` : "all passed");

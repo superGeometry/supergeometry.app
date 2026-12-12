@@ -7,7 +7,7 @@
 //
 // Kinematics only: no weight, no forces. A joint can follow another by a ratio (a gear turning its neighbour).
 
-import type { FaceRef, Vec3 } from "../doc/types";
+import type { FaceRef, Feature, Vec3 } from "../doc/types";
 
 export type JointType = "fixed" | "hinge" | "slide" | "screw";
 
@@ -33,6 +33,11 @@ export interface Joint {
   /** The faces it was picked by, so its line follows them when the model changes. */
   refA?: FaceRef;
   refB?: FaceRef;
+  /**
+   * The steps that mirrored its first body in place when it was made. Missing (a joint saved before these were
+   * kept): its line is turned the way it was, whatever has been mirrored since.
+   */
+  mirrors?: string[];
 }
 
 /** A 4 x 4 matrix, column by column (as three.js keeps it). */
@@ -307,6 +312,33 @@ export function mergedRef(faces: readonly { center: Vec3; normal: Vec3; area: nu
   if (i === null) return { ...ref, body: id };
   const f = faces![i];
   return { body: id, center: f.center, normal: f.normal, area: f.area, step: id };
+}
+
+/** The steps that mirror a body in place now (on, before the breakpoint), in their order. */
+export function mirrorsOf(features: readonly Feature[], body: string): { id: string; normal: Vec3 }[] {
+  return features.flatMap((f) => (f.type === "transform" && !f.copy && !f.suppressed && !f.rolledBack && f.op.kind === "mirror" && f.bodies.includes(body) ? [{ id: f.id, normal: f.op.plane.normal }] : []));
+}
+
+/**
+ * A joint's direction and hand once its first body has been mirrored in place since it was made. A line along
+ * the mirror goes with it, but a turn seen in a mirror goes the other way round: a hinge or screw is turned round
+ * the other way of its mirrored line, and a screw's thread changes hand. (Kept the way it pointed before, a hinge
+ * mirrored with both its parts swung the other way.)
+ */
+export function mirroredSince(j: Joint, features: readonly Feature[]): { axis: Vec3; left?: boolean } {
+  let axis = unit(j.axis);
+  let odd = false;
+  if (j.mirrors) {
+    for (const m of mirrorsOf(features, j.refA?.body ?? j.a)) {
+      if (j.mirrors.includes(m.id)) continue;
+      const n = unit(m.normal);
+      const d = 2 * (axis[0] * n[0] + axis[1] * n[1] + axis[2] * n[2]);
+      axis = [axis[0] - d * n[0], axis[1] - d * n[1], axis[2] - d * n[2]];
+      odd = !odd;
+    }
+  }
+  if (!odd || j.type === "slide" || j.type === "fixed") return { axis, left: j.left };
+  return { axis: [-axis[0], -axis[1], -axis[2]], left: j.type === "screw" ? !j.left : j.left };
 }
 
 /** What a face gives a joint: a line (a round face's axis; a flat face's normal through its middle), or nothing. */
