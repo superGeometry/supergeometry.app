@@ -62,7 +62,7 @@ There's no wrong order. Undo (bottom left) is always one tap away.
 6. Tap the top face of the box and drag it to make it taller - the hole
    follows. Tap an edge and drag it **outward** for a rounded edge
    (*fillet*) or **inward** for a bevel (*chamfer*). Tap the hole's wall:
-   **Thread** is on a button beside it.
+   **Thread** is first under **More**, the button beside it.
 7. **More → Print / Share** says whether it is fit to print and saves it as
    3MF, STL or STEP.
 
@@ -95,7 +95,7 @@ There's no wrong order. Undo (bottom left) is always one tap away.
 | Undo / Redo | Ctrl + Z / Ctrl + Y | tap with two fingers / with three | - |
 | A menu by the pointer | right-click | press and hold still (on a part: then lift) | press and hold |
 
-- **Used to another program's mouse?** Settings → Mouse makes the buttons
+- **Used to another program's mouse?** Settings → Controls makes the buttons
   turn, move and zoom the view as they do there: Onshape and Tinkercad (the
   way the app comes), Fusion / Inventor / Revit / AutoCAD, SolidWorks,
   Creo / Solid Edge / Blender / SketchUp, NX, CATIA / FreeCAD, or Rhino -
@@ -774,7 +774,7 @@ records, the guide text says what the buttons do.
 - **"Overlap them more"**: a union or cut that the geometry engine can't do
   reliably (two bodies only just touching) is refused instead of giving a
   wrong shape - move them so they overlap a little more.
-- **An imported body won't edit**: try **Tools → Repair Body** first.
+- **An imported body won't edit**: try **Modify → Fix → Repair Body** first.
 - **"Not closed" warning**: a body has a gap (open edges shown in red). A
   freeform surface without thickness is open on purpose.
 - **Can't find a tool**: tools only show when they can be used - select the
@@ -821,11 +821,11 @@ three.js view. Units are millimetres internally; the display unit is a setting.
 
 **Interaction model.**
 - Nothing selected → the line at the bottom has every tool (one that needs a pick asks for it as it starts): Sketch, Freeform,
-  Extrude, Revolve, Sweep, Loft, Shell, Transform ▸ (Move/Rotate, Scale,
-  Translate, Mirror, Rotate Around Axis, Patterns), Boolean ▸ (Union,
-  Subtract, Intersect), Construct ▸ (planes, axes), Insert ▸ (variables,
-  images, files), Tools ▸ (Offset Face, Offset Edge, Split Body, Fill to Plane, Thread,
-  Repair Body…).
+  Transform ▸ (Move/Rotate, Translate, Rotate Around Axis, Scale, Mirror, Patterns), Construct ▸ (planes, axes),
+  Modify ▸ (Fillet, Chamfer, Shell, Offset Face, Thicken, Offset Edge, Thread, Wrap & Emboss, Fix ▸ Fill, Fill to
+  Plane, Replace Face, Repair Body), Combine ▸ (Union, Subtract, Intersect, Split Body), Create ▸ (Extrude, Revolve,
+  Sweep, Loft, Hole, Lip, Boss, Snap Fit, Rib), and More ▸ (Insert: images, files, projects; BIM; Section View;
+  Measure; Variables; Print / Share).
 - Something selected → each group lists the tools valid for it first, then
   its other tools (those ask for their own pick). The pick is dragged by
   itself or by its handle: faces an arrow (offset), edges a dot (fillet,
