@@ -677,4 +677,29 @@ function appWith(features: any[]) {
   check("a Mirror still starts as a copy", m.feature.copy === true);
 }
 
+// ---- A size that follows a variable, dragged sideways on the bottom line: the step takes the size dragged to, a plain
+// number. (The formula stayed with it: the line said 32 mm and the round was made 2 mm.)
+{
+  const { Sentence } = await import("../src/ui/sentence");
+  const { setVariables } = await import("../src/units");
+  const s = appWith(block("B", 40, 30, 20));
+  s.store.doc.variables = [{ name: "r", expr: "2mm" }];
+  setVariables(s.store.doc.variables);
+  const B = (await s.build()).bodies[0];
+  const e = B.edges.find((x: any) => Math.abs(x.mid[2] - 20) < 1e-6 && Math.abs(x.dir[0]) > 0.99 && x.mid[1] < 1);
+  s.open(new EdgeOp(s.app, "fillet", [{ body: "B", mid: e.mid, dir: e.dir, length: e.length, type: e.type }], undefined, "r"));
+  await s.settle();
+  const line: any = Object.create(Sentence.prototype);
+  line.host = { ui: { syncPanelValue() {} } };
+  line.changed = () => {};
+  const w = line.said(s.log.panel).find((x: any) => x.kind === "value");
+  const had = w?.value.expr;
+  line.scrub({ querySelector: () => null }, w, w.value.now, 7 * 30);
+  s.tick();
+  await s.settle();
+  const f = s.store.doc.features.find((x: any) => x.type === "fillet") as any;
+  check("a fillet radius following r = 2 mm dragged 30 steps on the line: made 32 mm, following no variable", had === "r" && f?.radius === 32 && !f.exprs, f);
+  setVariables([]);
+}
+
 done();

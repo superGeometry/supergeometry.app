@@ -1144,6 +1144,12 @@ export class Sentence {
     if (to === v.now) return;
     v.now = to;
     buzz(3);
+    // (A size that follows a variable, dragged: a plain number from now on, as when a number is typed. The formula
+    // stayed with it, and the step was made with the formula's size: the drag did nothing.)
+    if (v.expr && v.putExpr) {
+      v.putExpr(null);
+      v.expr = undefined;
+    }
     v.put(to);
     const t = d.querySelector(".sn-text");
     if (t) t.textContent = v.kind === "length" ? `${+toDisplay(to).toFixed(3)} ${UNIT_LABEL[units()]}` : v.kind === "angle" ? `${+to.toFixed(2)}°` : String(+to.toFixed(3));
