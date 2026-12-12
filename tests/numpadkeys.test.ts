@@ -29,7 +29,8 @@ const make = (tag: string): any => {
   all.push(e);
   return e;
 };
-g.document = { createElement: make, body: make("body"), addEventListener() {}, removeEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: make("html") };
+const docOn: Record<string, ((e: any) => void)[]> = {};
+g.document = { createElement: make, body: make("body"), addEventListener: (t: string, f: (e: any) => void) => (docOn[t] ??= []).push(f), removeEventListener() {}, activeElement: null as any, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: make("html") };
 g.window = globalThis;
 g.addEventListener = () => {};
 g.removeEventListener = () => {};
@@ -84,6 +85,43 @@ check("a key tapped by its edge, the thumb rolling 9 px off it: typed", input.va
 key.dispatchEvent(ev("pointerdown", 148, 120));
 key.dispatchEvent(ev("pointerup", 160, 120));
 check("a key pressed by its edge and slid 12 px off: nothing typed", input.value === "777", input.value);
+
+// A keyboard used beside the pad: what it types moves the box's caret, and the pad's next key goes there. (5, then 1
+// and 2 typed on the keyboard, then 3 on the pad gave 132; after a mouse's selection was typed over by the keyboard the
+// pad's next key typed the whole number over.)
+{
+  const box = make("input");
+  Object.setPrototypeOf(box, g.HTMLInputElement.prototype);
+  box.dataset.numpad = "1";
+  box.value = "777";
+  box.selectionStart = box.selectionEnd = 3;
+  box.setSelectionRange = (from: number, to: number) => ([box.selectionStart, box.selectionEnd] = [from, to]);
+  g.document.body.append(box);
+  g.document.activeElement = box;
+  openNumpad(box);
+  const press = (k: string) => {
+    const b = all.find((e) => e.tag === "button" && e.textContent === k);
+    b.dispatchEvent(ev("pointerdown", 5, 5));
+    b.dispatchEvent(ev("pointerup", 5, 5));
+  };
+  /** Typed on a keyboard at the box's caret, as the browser does it (a trusted input event). */
+  const typed = (text: string, from = box.selectionStart, to = box.selectionEnd) => {
+    box.value = box.value.slice(0, from) + text + box.value.slice(to);
+    box.selectionStart = box.selectionEnd = from + text.length;
+    for (const f of docOn.input ?? []) f({ type: "input", target: box, isTrusted: true });
+  };
+  typed("5", 0, 3);
+  press("3");
+  check("the whole number typed over on a keyboard, then 3 on the pad: added to it", box.value === "53", box.value);
+  typed("1");
+  typed("2");
+  press("4");
+  check("then 1 and 2 on the keyboard, 4 on the pad: in that order", box.value === "53124", box.value);
+  box.selectionStart = box.selectionEnd = 2;
+  press("0");
+  check("the caret moved by the keyboard's arrows into the middle: the pad's key goes there", box.value === "530124", box.value);
+  g.document.activeElement = null;
+}
 
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

@@ -204,6 +204,20 @@ class Numpad {
       },
       true,
     );
+    // Typed into by a keyboard while the pad is open on the box (a mouse's selection typed over by the box itself): the
+    // pad's next key adds to that, at the box's caret. (It still typed the whole number over.)
+    document.addEventListener(
+      "input",
+      (e) => {
+        const t = this.target;
+        if (!e.isTrusted || !t || e.target !== t) return;
+        this.fresh = false;
+        this.minusFirst = false;
+        t.classList.remove("np-all");
+        if (t.selectionStart !== null) [this.selStart, this.selEnd] = [t.selectionStart, t.selectionEnd ?? t.selectionStart];
+      },
+      true,
+    );
     // Switched on/off: boxes already on screen follow (system keyboard back when off).
     settings.onChange((v) => {
       for (const i of document.querySelectorAll<HTMLInputElement>("input[data-numpad='1']")) i.inputMode = v.numpad ? "none" : "decimal";
@@ -349,6 +363,9 @@ class Numpad {
     // The box went away (its tool finished): nothing to type into.
     if (!t || !t.isConnected) return this.close();
     let v = t.value;
+    // (A keyboard used beside the pad moved the box's caret - typed there, or arrows: the pad's keys go there too. They
+    // went where the pad's last key was: 5, then 1 and 2 typed on the keyboard, then 3 on the pad gave 132.)
+    if (!this.fresh && this.selStart === this.selEnd && document.activeElement === t && t.selectionStart !== null && t.selectionStart === t.selectionEnd) this.selStart = this.selEnd = t.selectionStart;
     let s = Math.min(this.selStart, v.length);
     let e = Math.min(this.selEnd, v.length);
     // First key after opening: a digit or point types over the number (a
