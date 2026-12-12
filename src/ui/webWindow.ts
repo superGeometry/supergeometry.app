@@ -102,9 +102,14 @@ export class WebWindow {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
-        const k = JSON.parse(raw) as Saved;
+        const k = JSON.parse(raw) as Partial<Saved>;
         // (Kept as parts of the screen: a phone turned, a window resized since.)
-        this.s = { ...this.s, ...k, x: k.x * innerWidth, y: k.y * innerHeight };
+        const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+        const at = { x: n(k.x) * innerWidth, y: n(k.y) * innerHeight, w: n(k.w), h: n(k.h) };
+        // (A place or size that isn't a number: the window opens where a new one does. It opened nowhere in
+        // particular and could not be dragged, and an address that isn't text stopped it opening.)
+        const sound = Object.values(at).every(Number.isFinite);
+        this.s = { url: typeof k.url === "string" ? k.url : "", ...(sound ? at : { x: 0, y: 0, w: 0, h: 0 }), min: k.min === true, open: k.open === true };
       }
     } catch {
       // nothing kept

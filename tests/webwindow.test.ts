@@ -1,5 +1,6 @@
 // Run: npx tsx tests/webwindow.test.ts
-// The Browser window (ui/webWindow.ts): what it does with what is typed into its address box.
+// The Browser window (ui/webWindow.ts): what it does with what is typed into its address box, and where it opens
+// again from what this device kept.
 import { check, done } from "./kit";
 
 const g = globalThis as any;
@@ -8,7 +9,7 @@ Object.defineProperty(g, "localStorage", { configurable: true, value: { getItem:
 g.window ??= { addEventListener() {} };
 g.innerWidth = 1400;
 g.innerHeight = 900;
-const { pageFor } = await import("../src/ui/webWindow");
+const { WebWindow, pageFor } = await import("../src/ui/webWindow");
 
 const ID = "dQw4w9WgXcQ";
 const startOf = (text: string) => {
@@ -37,4 +38,17 @@ for (const [text, want] of [
   }
 }
 
+// Kept places that are not numbers (a damaged or hand-edited record): the window opens where a new one does.
+for (const raw of ['{"x":"a","y":0.1,"w":300,"h":200}', '{"open":false}', '{"x":0.1,"y":0.1,"w":"big","h":null}', "5", '{"url":5,"x":0.1,"y":0.1,"w":300,"h":200}']) {
+  kept.set("sg-browser", raw);
+  const s = (new WebWindow() as any).s;
+  const fresh = s.w === 0;
+  const sound = [s.x, s.y, s.w, s.h].every(Number.isFinite) && typeof s.url === "string";
+  check(`kept as ${raw}: a place it can be drawn and dragged at`, sound && (fresh || (s.w === 300 && s.x === 140)), s);
+}
+{
+  kept.set("sg-browser", '{"url":"https://example.com/","x":0.25,"y":0.5,"w":500,"h":300,"min":true,"open":false}');
+  const s = (new WebWindow() as any).s;
+  check("a sound kept place is taken as it was", s.x === 350 && s.y === 450 && s.w === 500 && s.h === 300 && s.min === true && s.url === "https://example.com/", s);
+}
 done();
