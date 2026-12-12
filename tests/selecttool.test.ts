@@ -356,4 +356,22 @@ function appWith(features: any[]) {
   }
 }
 
+// ---- A round face's seam picked: Fillet and Chamfer not offered (said why); with a rim picked too, only the rim is
+// rounded. (They were offered, and the step said an edge it was built on is gone.)
+{
+  const s = appWith((await import("./kit")).cylinder("C", 5, 10, 60, 0));
+  await s.build();
+  const C = s.view.body("C");
+  const seam = C.edges.findIndex((e: any) => !!e.seam);
+  const rim = C.edges.findIndex((e: any) => e.type === "CIRCLE");
+  s.app.setSelection([{ kind: "edge", body: "C", edge: seam }]);
+  const f = s.act("fillet"), c = s.act("chamfer");
+  check("a cylinder's seam picked: Fillet and Chamfer offered as not for it, with why", seam >= 0 && !!f?.disabled && !!c?.disabled && /seam/.test(f.why ?? ""), { f: f?.disabled, why: f?.why });
+  s.app.setSelection([{ kind: "edge", body: "C", edge: seam }, { kind: "edge", body: "C", edge: rim }]);
+  s.act("fillet").run();
+  await s.settle();
+  const es = s.tool?.feature?.edges ?? [];
+  check("the seam and a rim picked, Fillet: the rim alone, the step made", es.length === 1 && !s.app.result.errors.length, { n: es.length, errors: s.app.result.errors });
+}
+
 done();

@@ -647,7 +647,8 @@ export class SelectTool implements Tool {
         this.copyToggle = new CopyToggle(this.app.view, () => g.origin);
       }
     } else if (first.kind === "edge") {
-      const all = this.edgeRefs();
+      // (Not on a round face's seam: nothing there to round.)
+      const all = sel.flatMap((x) => (x.kind === "edge" && !this.app.view.body(x.body)?.edges[x.edge]?.seam ? [edgeRefOf(this.app, x)!].filter(Boolean) : []));
       const e = all[all.length - 1];
       // An edge's most likely next step is rounding it: the fillet's dot is
       // ready to drag, and a number typed is the radius. Moving a straight
@@ -1013,9 +1014,13 @@ export class SelectTool implements Tool {
     // view) and its list stays open - the selection's edge numbers then point at the preview's
     // edges, and "Drag / type" picked two other edges (rounding the valve's creases failed).
     const picked = this.edgeRefs();
+    // What can be rounded: not a round face's seam (no corner there - the step said an edge it was built on is gone).
+    const seam = (x: Sel) => x.kind === "edge" && !!app.view.body(x.body)?.edges[x.edge]?.seam;
+    const roundable = this.app.selection.flatMap((x) => (x.kind === "edge" && !seam(x) ? [edgeRefOf(app, x)!].filter(Boolean) : []));
+    const seams = !roundable.length ? { disabled: true, why: "Needs an edge with a corner: a seam is where a round face starts and ends" } : {};
     // (The edge picked last first: the tool's dot and its size are at that one.)
     const refs = () => {
-      const all = picked.map((r) => ({ ...r }));
+      const all = roundable.map((r) => ({ ...r }));
       return all.length > 1 ? [all[all.length - 1], ...all.slice(0, -1)] : all;
     };
     const ref = picked[0];
@@ -1032,8 +1037,8 @@ export class SelectTool implements Tool {
           }
         : {};
     return [
-      { id: "fillet", label: "Fillet", icon: "fillet", shortcut: "F", active: true, run: () => app.setTool(new EdgeOp(app, "fillet", refs())), ...sized("fillet") },
-      { id: "chamfer", label: "Chamfer", icon: "chamfer", shortcut: "C", run: () => app.setTool(new EdgeOp(app, "chamfer", refs())), ...sized("chamfer") },
+      { id: "fillet", label: "Fillet", icon: "fillet", shortcut: "F", active: true, run: () => app.setTool(new EdgeOp(app, "fillet", refs())), ...sized("fillet"), ...seams },
+      { id: "chamfer", label: "Chamfer", icon: "chamfer", shortcut: "C", run: () => app.setTool(new EdgeOp(app, "chamfer", refs())), ...sized("chamfer"), ...seams },
       // A line on a face, parallel to this edge (the face is tapped next).
       // (Round too: the same curve beside it.)
       { id: "offsetEdge", label: "Offset Edge", icon: "offsetEdge", disabled: sel.length !== 1 || !!info?.seam, why: "Needs one edge", run: () => app.setTool(new OffsetEdgeOp(app, s)) },
