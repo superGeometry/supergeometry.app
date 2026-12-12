@@ -388,7 +388,20 @@ export class VRMode {
 
   async enter(): Promise<void> {
     const xr = xrSystem();
-    if (!xr || this.session) return;
+    // (A second tap while the first is still starting: that one goes on. It asked for a session too, was refused,
+    // took the phone's Exit and photo buttons away from the one starting and said AR can't be shown.)
+    if (!xr || this.session || this.starting) return;
+    this.starting = true;
+    try {
+      await this.start(xr);
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  private starting = false;
+
+  private async start(xr: XRSystemLike): Promise<void> {
     // Passthrough first (the model in your real room), else a plain dark room.
     let session: XRSession | null = null;
     this.passthrough = false;
