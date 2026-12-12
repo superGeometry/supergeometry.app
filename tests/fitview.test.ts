@@ -97,4 +97,21 @@ for (const ortho of [false, true]) {
   c.zoom(0.9);
   check("a speck fitted, a zoom in does not go out", e < 0.005 && c.distance <= e, `${e} -> ${c.distance}`);
 }
+// The orbit centre stays where it is on screen while the view is turned, a view rotated 90 degrees too (it comes
+// level over the first moves, and the centre went round the middle of the screen, a sixth of its width here).
+for (const roll of [0, Math.PI / 2]) {
+  const c = new CameraController(1.5);
+  c.animate = false;
+  c.lookAlong([0, -1, 0]);
+  c.rollBy(roll);
+  c.pivot = new Vector3(30, 0, 10);
+  const was = c.pivot.clone().project(c.camera);
+  let worst = 0;
+  for (let i = 0; i < 6; i++) {
+    c.orbit(25, 8);
+    const p = c.pivot.clone().project(c.camera);
+    worst = Math.max(worst, Math.hypot(p.x - was.x, p.y - was.y));
+  }
+  check(`the orbit centre stays put on screen${roll ? ", the view rotated 90 degrees" : ""}`, worst < 1e-9 && Math.abs(c.roll) < Math.abs(roll) * 0.5 + 1e-9, `${worst}`);
+}
 process.exit(failed ? 1 : 0);

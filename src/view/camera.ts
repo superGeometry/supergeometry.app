@@ -65,6 +65,8 @@ export class CameraController {
 
   orbit(dxPx: number, dyPx: number): void {
     this.animation = null;
+    // (Where the turning centre is on screen, to keep it there.)
+    const at = this.pivot ? this.pivot.clone().applyMatrix4(this.camera.matrixWorldInverse) : null;
     this.endFlat();
     // A rolled view (by hand, by the view cube's arrows, to face a tilted plane) comes level again as it is turned:
     // over its first moves, not at a jump.
@@ -87,6 +89,15 @@ export class CameraController {
       this.target.copy(this.pivot).add(rel);
     }
     this.update();
+    // A rolled view coming level turns about the middle of the screen: the turning centre went round it, the model
+    // swinging away from under the finger. It is moved back sideways to where it was on screen (its depth is the same).
+    if (at && this.pivot) {
+      const now = this.pivot.clone().applyMatrix4(this.camera.matrixWorldInverse);
+      const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      this.target.addScaledVector(right, now.x - at.x).addScaledVector(up, now.y - at.y);
+      this.update();
+    }
   }
 
   /** Pan so the scene follows the pointer. */
