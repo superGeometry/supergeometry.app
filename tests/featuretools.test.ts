@@ -310,6 +310,29 @@ function appWith(features: any[]) {
   check("an image 40 x 30, its width set to w, w made 200: 200 x 150", near(a.width, 200) && near(a.height, 150), a);
 }
 
+// ---- A reference image dragged, then a value typed: it stays where it was dragged, turned as it was
+{
+  const I = { id: "I", name: "Image 01", type: "image", plane: { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] }, src: "data:image/png;base64,AAAA", width: 40, height: 30, opacity: 1 };
+  const s = appWith([I]);
+  s.app.view.rayToPlane = (x: number, y: number) => [x, y, 0];
+  const t: any = new ImageOp(s.app, s.store.find<any>("I"));
+  s.open(t);
+  // Moved 30 along X by its middle, then turned a quarter (the ring sets the image's X direction).
+  t.dragging = { from: { x: 0, y: 0 }, part: { kind: "center", i: 0 }, origin: [0, 0, 0], xDir: [1, 0, 0] };
+  t.drag({ x: 30, y: 0 });
+  t.up();
+  t.dragging = { from: { x: 0, y: 0 }, part: { kind: "ring", i: 2 }, origin: [30, 0, 0], xDir: [1, 0, 0] };
+  t.feature.plane = { ...t.feature.plane, xDir: [0, 1, 0] };
+  t.up();
+  const shown = [s.item("X").value, s.item("Y").value];
+  s.item("Y").onInput(10);
+  const p = t.feature.plane;
+  check("an image dragged 30 along X and turned: X reads 30, Y typed 10 puts it at 30, 10, still turned", near(shown[0], 30) && near(shown[1], 0) && near(p.origin[0], 30) && near(p.origin[1], 10) && near(p.xDir[1], 1), { shown, p });
+  s.item("On").onChange("front");
+  const f = t.feature.plane;
+  check("then stood up on the front plane: its middle at X 30, 10 up", near(f.origin[0], 30) && near(f.origin[2], 10) && near(f.normal[1], -1), f);
+}
+
 // ---- Undo inside the tool takes back a pick: the slot waits again, nothing is made with the stand-in
 {
   const s = appWith(block("B", 40, 30, 20, [0, 0, -10]));

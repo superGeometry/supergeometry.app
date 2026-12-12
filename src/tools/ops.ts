@@ -3598,20 +3598,26 @@ export class ImageOp extends FeatureOp<ImageFeature> {
     // stand up on the front plane at its real size - dragging couldn't turn it
     // off the floor, nor put it anywhere exactly.
     const pl = this.feature.plane;
-    const on = ([["floor", GROUND], ["front", FRONT], ["side", RIGHT]] as const).find(([, q]) => Math.abs(dot(q.normal, pl.normal)) > 0.999)?.[0] ?? "";
-    const y = cross(pl.normal, pl.xDir);
-    const place = (u: number, v: number, base = pl) => {
-      const yy = cross(base.normal, base.xDir);
-      this.feature.plane = { ...base, origin: add(add(scale(base.xDir, u), scale(yy, v)), scale(base.normal, dot(pl.origin, pl.normal) * (base === pl ? 1 : 0))) };
+    const mains = { floor: GROUND, front: FRONT, side: RIGHT };
+    const on = (Object.entries(mains) as [keyof typeof mains, PlaneDef][]).find(([, q]) => Math.abs(dot(q.normal, pl.normal)) > 0.999)?.[0] ?? "";
+    // X and Y run along the main plane's own directions (a turned image's middle stays where it reads), else the image's.
+    const main = on ? mains[on] : pl;
+    const mx = main.xDir;
+    const my = cross(main.normal, main.xDir);
+    const place = (u: number, v: number, base?: PlaneDef) => {
+      const cur = this.feature.plane;
+      this.feature.plane = base
+        ? { ...base, origin: add(scale(base.xDir, u), scale(cross(base.normal, base.xDir), v)) }
+        : { ...cur, origin: add(add(scale(mx, u), scale(my, v)), scale(main.normal, dot(cur.origin, main.normal))) };
       this.onDraftChanged();
       this.update();
     };
-    const u0 = dot(pl.origin, pl.xDir);
-    const v0 = dot(pl.origin, y);
+    const u0 = dot(pl.origin, mx);
+    const v0 = dot(pl.origin, my);
     return [
-      { type: "choice", label: "On", options: [{ id: "floor", label: "Floor" }, { id: "front", label: "Front" }, { id: "side", label: "Side" }], value: on, onChange: (id) => (place(u0, v0, { floor: GROUND, front: FRONT, side: RIGHT }[id as "floor"]), this.render()) },
-      { type: "number", label: "X", value: u0, kind: "length", onInput: (v) => place(v, dot(this.feature.plane.origin, cross(this.feature.plane.normal, this.feature.plane.xDir))) },
-      { type: "number", label: "Y", value: v0, kind: "length", onInput: (v) => place(dot(this.feature.plane.origin, this.feature.plane.xDir), v) },
+      { type: "choice", label: "On", options: [{ id: "floor", label: "Floor" }, { id: "front", label: "Front" }, { id: "side", label: "Side" }], value: on, onChange: (id) => (place(dot(this.feature.plane.origin, mx), dot(this.feature.plane.origin, my), mains[id as "floor"]), this.render()) },
+      { type: "number", label: "X", value: u0, kind: "length", onInput: (v) => place(v, dot(this.feature.plane.origin, my)) },
+      { type: "number", label: "Y", value: v0, kind: "length", onInput: (v) => place(dot(this.feature.plane.origin, mx), v) },
       {
         ...(this.num("Width", "width", "length", { min: 0.001, onInput: (v) => ((this.feature.height = v * this.aspect), this.update()) }) as Extract<PanelItem, { type: "number" }>),
         // (A width that follows a variable: the height follows it too. It stayed, and the picture was squashed.)
@@ -3667,8 +3673,12 @@ export class ImageOp extends FeatureOp<ImageFeature> {
   }
 
   up(): void {
+    const dragged = !!this.dragging;
     this.dragging = null;
     this.gimbal.setHot(null);
+    // (The X and Y boxes and the On choice show where it is now, and work from there: they kept the place from
+    // before the drag, and a value typed after it put the image back there, unturned.)
+    if (dragged) this.render();
   }
 }
 
