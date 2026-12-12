@@ -2664,6 +2664,9 @@ body.items-open #bottom-left {
   flex: none;
 }
 /* The fields: as tall as the screen allows, then they scroll (with a bar always shown). */
+form.dialog:focus {
+  outline: none;
+}
 form.dialog {
   max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-bh, var(--safe-b)));
 }

@@ -439,6 +439,19 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Ctrl+Z, Ctrl+Y: the drag under way broken off first", told.join() === "break,break", told);
   app.input = was;
 }
+// A window of fields tapped beside its boxes: the window itself takes the focus (it can: tabIndex -1), so Escape goes
+// to it and closes it. (The focus went to the page, and Escape did nothing until a box was tapped again.)
+{
+  const { UI } = await import("../src/ui/ui");
+  let got: any = "open";
+  void UI.prototype.dialog.call({}, "Rename", [{ key: "name", label: "Name", value: "B" }]).then((v: any) => (got = v));
+  const back = body.children.find((c: any) => c.classList?.contains("dialog-back"));
+  const form = back?.children.find((c: any) => c.classList?.contains("dialog"));
+  check("a window of fields can take the focus itself", form?.tabIndex === -1, form?.tabIndex);
+  form?.dispatchEvent({ type: "keydown", key: "Escape", target: form, preventDefault() {}, stopPropagation() {} });
+  await h.settle();
+  check("Escape with the window itself focused closes it", got === null && !body.children.includes(back), got);
+}
 // Ctrl+S with the cursor in a size box saves the project (it went to the browser's Save Page window). Ctrl+F there is
 // left to the browser.
 {

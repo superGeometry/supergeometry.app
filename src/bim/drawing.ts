@@ -1515,6 +1515,9 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
     new Promise((resolve) => {
       const back = el("div", "dialog-back over-sheet");
       const box = el("form", "dialog");
+      // (A tap beside its boxes: the focus stays in the window, and Escape closes it - it went to the page, and Escape
+      // there closed the sheet under it.)
+      box.tabIndex = -1;
       box.append(el("div", "panel-title", title));
       if (note) box.append(el("div", "dialog-note", note));
       const list = el("div", "dialog-list");

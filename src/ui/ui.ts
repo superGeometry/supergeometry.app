@@ -1090,6 +1090,9 @@ export class UI {
     return new Promise((resolve) => {
       const back = el("div", "dialog-back");
       const box = el("form", "dialog");
+      // A tap on the window beside its boxes gives it the focus, not the page: its keys stay its own. (Escape did
+      // nothing until a box was tapped again.)
+      box.tabIndex = -1;
       // The title with a close X (a long list can push Cancel off a phone's screen).
       const head = el("div", "library-head");
       head.append(el("div", "panel-title", title));
