@@ -3178,6 +3178,9 @@ export class FreeformTool implements Tool {
     const prev = !this.dragging && this.past.pop();
     if (!prev) return false;
     this.live = null;
+    // (A Thickness typed after this is a step of its own, not more of the one typed before: it was, and Redo then
+    // brought back what was undone over it.)
+    this.settingStep = null;
     this.future.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow(), syms: this.syms.slice() });
     this.restore(prev);
     return true;
@@ -3186,6 +3189,7 @@ export class FreeformTool implements Tool {
     const next = !this.dragging && this.future.pop();
     if (!next) return false;
     this.live = null;
+    this.settingStep = null;
     this.past.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow(), syms: this.syms.slice() });
     this.restore(next);
     return true;

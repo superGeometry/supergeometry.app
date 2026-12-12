@@ -269,6 +269,18 @@ function pullArrow(A: App, i: number, px: number) {
   for (let k = 0; k < 4; k++) redone.push((t.redo(), state()));
   const want = [states[3], states[2], states[1], states[0]];
   check("Edit Freeform: Thickness (typed twice), Direction, Round edge and a mirror, each one Undo step, Redo brings them back", J(undone) === J(want) && J(redone) === J(states.slice(1)) && states[4] === J([4, "down", false, 1]), { states, undone, redone });
+  // A Thickness typed, the shape then changed, that change undone, and another Thickness typed: a step of its own -
+  // Redo has nothing to bring back, and Undo goes to the first Thickness. (It was taken for the same typing: Redo
+  // brought the undone change back over it with the first Thickness, the one just typed lost.)
+  for (let k = 0; k < 4; k++) t.undo();
+  item("Thickness").onInput(3);
+  t.remember();
+  t.undo();
+  item("Thickness").onInput(5);
+  const redid = t.redo();
+  const now = t.thickness;
+  t.undo();
+  check("Edit Freeform: a Thickness typed after an Undo is a new step: Redo brings nothing back, Undo goes to the one before", !redid && now === 5 && t.thickness === 3, { redid, now, after: t.thickness });
 }
 
 // ------------------------------------------------------------------ taking in a shape with a thickness, then Undo
