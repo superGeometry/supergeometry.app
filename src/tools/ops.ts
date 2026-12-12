@@ -3588,6 +3588,14 @@ export class ImageOp extends FeatureOp<ImageFeature> {
     this.gimbal = new Gimbal(app.view, { axes: [p.xDir, cross(p.normal, p.xDir), p.normal], parts: IN_PLANE });
   }
 
+  /** The arrows and ring on the plane the image now stands on (they stayed on the old one: an arrow there moved it not at all). */
+  private standGimbal(): void {
+    const p = this.feature.plane;
+    this.gimbal.dispose();
+    this.gimbal = new Gimbal(this.app.view, { axes: [p.xDir, cross(p.normal, p.xDir), p.normal], parts: IN_PLANE });
+    this.gimbal.setCenter(p.origin);
+  }
+
   protected hint(): string {
     return "Drag the arrows to place the image. Its width and how see-through it is are on the line.";
   }
@@ -3615,7 +3623,7 @@ export class ImageOp extends FeatureOp<ImageFeature> {
     const u0 = dot(pl.origin, mx);
     const v0 = dot(pl.origin, my);
     return [
-      { type: "choice", label: "On", options: [{ id: "floor", label: "Floor" }, { id: "front", label: "Front" }, { id: "side", label: "Side" }], value: on, onChange: (id) => (place(dot(this.feature.plane.origin, mx), dot(this.feature.plane.origin, my), mains[id as "floor"]), this.render()) },
+      { type: "choice", label: "On", options: [{ id: "floor", label: "Floor" }, { id: "front", label: "Front" }, { id: "side", label: "Side" }], value: on, onChange: (id) => (place(dot(this.feature.plane.origin, mx), dot(this.feature.plane.origin, my), mains[id as "floor"]), this.standGimbal(), this.render()) },
       { type: "number", label: "X", value: u0, kind: "length", onInput: (v) => place(v, dot(this.feature.plane.origin, my)) },
       { type: "number", label: "Y", value: v0, kind: "length", onInput: (v) => place(dot(this.feature.plane.origin, mx), v) },
       {

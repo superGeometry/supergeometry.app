@@ -331,6 +331,13 @@ function appWith(features: any[]) {
   s.item("On").onChange("front");
   const f = t.feature.plane;
   check("then stood up on the front plane: its middle at X 30, 10 up", near(f.origin[0], 30) && near(f.origin[2], 10) && near(f.normal[1], -1), f);
+  // Its second arrow, dragged 15 up the front plane: the arrows stand on that plane now.
+  s.app.view.rayToPlane = (x: number, y: number) => [x, 0, y];
+  t.dragging = { from: { x: 0, y: 0 }, part: { kind: "axis", i: 1 }, origin: [...f.origin], xDir: [...f.xDir] };
+  t.drag({ x: 0, y: 15 });
+  t.up();
+  const u = t.feature.plane.origin;
+  check("on the front plane, its up arrow dragged 15: it goes 15 up", near(u[0], 30) && near(u[2], 25), u);
 }
 
 // ---- Undo inside the tool takes back a pick: the slot waits again, nothing is made with the stand-in
