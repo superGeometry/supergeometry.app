@@ -301,6 +301,11 @@ const J = (id: string, type: Joint["type"], a: string, b: string, origin: Vec3, 
   check("a mirror made before the joint changes nothing", near(mirroredSince({ ...hinge, mirrors: ["M"] }, [mirror("M", [1, 0, 0])]).axis, [0, 0, 1]));
   check("a joint saved before mirrors were kept: as it was", near(mirroredSince({ ...hinge, mirrors: undefined }, [mirror("M", [1, 0, 0])]).axis, [0, 0, 1]));
   check("a mirror switched off changes nothing", near(mirroredSince(hinge, [{ ...mirror("M", [1, 0, 0]), suppressed: true }]).axis, [0, 0, 1]));
+  // Made on parts mirrored then, that mirror switched off or rolled back since: the mirror image of how it swung, as
+  // for a mirror added. (It swung the other way.)
+  for (const off of [{ suppressed: true }, { rolledBack: true }, { bodies: ["other"] }])
+    check(`a mirror there when it was made, ${Object.keys(off)[0]} since: turned as for a mirror added`, near(mirroredSince({ ...hinge, mirrors: ["M"] }, [{ ...mirror("M", [1, 0, 0]), ...off }]).axis, m.axis), mirroredSince({ ...hinge, mirrors: ["M"] }, [{ ...mirror("M", [1, 0, 0]), ...off }]).axis);
+  check("...and one made since that, switched off: as it was", near(mirroredSince(hinge, [{ ...mirror("M", [1, 0, 0]), suppressed: true }]).axis, [0, 0, 1]));
   const slide = J("s", "slide", "P", "pin", [0, 0, 0], [1, 0, 0], { mirrors: [] });
   check("a slide mirrored across its line's square: slides the mirrored way", near(mirroredSince(slide, [mirror("M", [1, 0, 0])]).axis, [-1, 0, 0]));
   const screw = J("n", "screw", "P", "pin", [0, 0, 0], [0, 0, 1], { pitch: 1.5, mirrors: [] });

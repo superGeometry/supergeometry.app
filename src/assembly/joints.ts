@@ -329,8 +329,12 @@ export function mirroredSince(j: Joint, features: readonly Feature[]): { axis: V
   let axis = unit(j.axis);
   let odd = false;
   if (j.mirrors) {
-    for (const m of mirrorsOf(features, j.refA?.body ?? j.a)) {
-      if (j.mirrors.includes(m.id)) continue;
+    const now = mirrorsOf(features, j.refA?.body ?? j.a);
+    // (And one there when it was made, switched off or rolled back since, or no longer of the body: the body is
+    // mirrored back by it. It swung the other way, as a joint mirrored since did.)
+    const gone = features.flatMap((f) => (j.mirrors!.includes(f.id) && f.type === "transform" && f.op.kind === "mirror" && !now.some((m) => m.id === f.id) ? [{ id: "", normal: f.op.plane.normal }] : []));
+    for (const m of [...now, ...gone]) {
+      if (m.id && j.mirrors.includes(m.id)) continue;
       const n = unit(m.normal);
       const d = 2 * (axis[0] * n[0] + axis[1] * n[1] + axis[2] * n[2]);
       axis = [axis[0] - d * n[0], axis[1] - d * n[1], axis[2] - d * n[2]];
