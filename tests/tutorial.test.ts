@@ -1,7 +1,7 @@
 // Run: npx tsx tests/tutorial.test.ts
 // The tutorial (More > Tutorial) on a few lines of page: what it leaves behind. It draws its circle from the centre
 // and its polygon with six sides, whatever the person had chosen: what they had is theirs again when the tutorial
-// ends or is left.
+// ends or is left. And it runs only in the new project it opens, never over the person's own.
 import { register } from "node:module";
 register(
   "data:text/javascript," +
@@ -54,7 +54,7 @@ const host: any = new Proxy(
       const sides = sketchSides(6);
       return () => (circle && sketchVariant("circle", circle), sketchSides(sides));
     },
-    newProject: async () => {},
+    newProject: async () => true,
     tool: () => ({ id: "select" }),
     features: () => [],
     selection: () => [],
@@ -85,6 +85,12 @@ built = true;
 check("the bolt and nut finished: the person's circle by two points is back before Finish is tapped", tut.running && circleNow() === "2pt" && sidesNow() === 8, [circleNow(), sidesNow()]);
 tut.stop();
 check("... and Finish leaves it so", circleNow() === "2pt" && sidesNow() === 8, [circleNow(), sidesNow()]);
+// No new project could be opened (the device's storage full: the open one could not be kept, and the app says so):
+// the tutorial does not begin over the person's own project.
+host.newProject = async () => false;
+await tut.start();
+check("no new project opened: the tutorial does not begin, nothing of the person's is changed", !tut.running && circleNow() === "2pt" && sidesNow() === 8, [tut.running, circleNow(), sidesNow()]);
+tut.stop();
 
-console.log(failed ? `${failed} FAILED` : "all 7 passed");
+console.log(failed ? `${failed} FAILED` : "all 8 passed");
 process.exit(failed ? 1 : 0);

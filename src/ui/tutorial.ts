@@ -32,8 +32,8 @@ export interface TutorialHost {
   faces(body: string): { center: Vec3; normal: Vec3; type: string }[];
   bodies(): string[];
   eye(): Vector3;
-  /** A new, empty project, its first sketch open on the floor. */
-  newProject(): Promise<void>;
+  /** A new, empty project, its first sketch open on the floor: false where none could be opened (the device's storage full). */
+  newProject(): Promise<boolean>;
   /**
    * The drawing tools as the tutorial's taps expect them: a circle by its centre, a polygon of six sides. Gives what
    * puts them back as they were.
@@ -221,11 +221,15 @@ export class Tutorial {
   async start(): Promise<void> {
     if (this.on || this.starting) return;
     this.starting = true;
+    let opened = false;
     try {
-      await this.host.newProject();
+      opened = await this.host.newProject();
     } finally {
       this.starting = false;
     }
+    // (No new project - the open one could not be kept, and the app says so: the tutorial does not begin. It ran on
+    // over the person's own project, read its bodies as the bolt and led them to change it.)
+    if (!opened) return;
     this.putBack = this.host.setUp();
     this.host.closePanels();
     // The same bolt on every screen: the view as near as makes its rod's 5 mm radius 52 px - a spot a finger

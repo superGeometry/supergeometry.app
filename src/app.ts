@@ -2878,9 +2878,10 @@ export class App implements AppContext {
    * first. Then the app checks for a newer version and, if there is one,
    * clears its cached files and reloads - a new project starts on the latest.
    */
-  private async newProject(): Promise<void> {
+  /** A new, empty project opened: false where the open one could not be kept, and it stays open. */
+  private async newProject(): Promise<boolean> {
     const was = this.store.features.length ? this.store.doc.name : null;
-    if (!(await this.switchProject(emptyDoc(), newProjectId()))) return;
+    if (!(await this.switchProject(emptyDoc(), newProjectId()))) return false;
     if (was) this.ui.toast(`“${was}” is kept in File → Open`);
     // The first minute makes something: a new project opens in a sketch on the floor with Line on, as every new
     // sketch does - tap, tap, back to the start: a shape; Exit pulses, the shape is pulled up.
@@ -2888,6 +2889,7 @@ export class App implements AppContext {
     // A newer version out: marked on More > Update, as at any other time. (It was taken at once here - the page
     // reloaded a moment into the new project, under whoever had begun to draw.)
     void this.updates.check();
+    return true;
   }
 
   // ------------------------------------------------------------ library
