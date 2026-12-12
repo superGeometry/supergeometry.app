@@ -83,6 +83,22 @@ tryRead("OBJ: NaN coordinates", () => objToStl("v nan 0 0\nv 1 0 0\nv 0 1 0\nf 1
   const n = new DataView(stl.buffer, stl.byteOffset).getUint32(80, true);
   check("OBJ: a face carried on to the next line keeps all its points", n === 2, `${n} triangles`);
 }
+{
+  // Three million triangles: refused for their number, said with the count, without the page first making them
+  // all (some 600 MB). Exactly the most still comes in.
+  const head = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
+  const m0 = process.memoryUsage().rss;
+  let said = "";
+  try {
+    objToStl(head + "f 1 2 3\n".repeat(3_000_000));
+  } catch (e) {
+    said = (e as Error).message;
+  }
+  const grew = (process.memoryUsage().rss - m0) / 1e6;
+  check("OBJ: three million triangles refused with their count, not made first", /3,000,000 triangles, more than/.test(said) && grew < 250, `${said} (${grew.toFixed(0)} MB)`);
+  const most = objToStl(head + "f 1 2 3\n".repeat(250000));
+  check("OBJ: 250,000 triangles, the most, still read", new DataView(most.buffer, most.byteOffset).getUint32(80, true) === 250000);
+}
 
 // ------------------------------------------------------------------ STL
 {

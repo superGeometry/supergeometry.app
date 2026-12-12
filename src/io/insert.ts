@@ -719,6 +719,9 @@ export function objToStl(text: string): Uint8Array {
   const v: number[][] = [];
   const tris: number[][] = [];
   let skipped = 0;
+  // (Past the most a mesh may have, triangles are only counted: a file of millions was made into a list and an STL
+  // first, some 600 MB for three million, before it was refused for its size.)
+  let over = 0;
   // (A line ended by a backslash goes on on the next, as the format allows: a face so written lost its last points.)
   for (const line of text.replace(/\\[ \t]*\r?\n/g, " ").split(/\r?\n/)) {
     const p = line.trim().split(/\s+/);
@@ -735,9 +738,10 @@ export function objToStl(text: string): Uint8Array {
         skipped++;
         continue;
       }
-      for (let k = 1; k + 1 < idx.length; k++) tris.push([idx[0], idx[k], idx[k + 1]]);
+      for (let k = 1; k + 1 < idx.length; k++) (tris.length < MESH_MAX ? tris.push([idx[0], idx[k], idx[k + 1]]) : over++);
     }
   }
+  if (over) throw new Error(`it has ${many(tris.length + over)} triangles, more than can be brought in (up to ${many(MESH_MAX)}). Thin it out in a mesh program first.`);
   if (!tris.length) throw new Error(skipped ? "The OBJ file's faces use points that are missing or broken (a damaged file?)" : "No faces in the OBJ file");
   const buf = new ArrayBuffer(84 + tris.length * 50);
   const dv = new DataView(buf);
