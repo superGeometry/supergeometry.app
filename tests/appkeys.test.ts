@@ -465,6 +465,23 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("a new name is stored", h.store.doc.names?.B === "Lid", h.store.doc.names);
   h.store.commit((d: any) => (d.names = {}));
 }
+// The number keys for Front, Top and the other fixed views (Ctrl or Alt + 2 to 7) show them flat until the view is
+// turned, as the view cube and the Views list do; 1, the default view, in perspective again. (They stayed in perspective.)
+{
+  const { CameraController } = await import("../src/view/camera");
+  const cam = new CameraController(1.5);
+  cam.animate = false;
+  const host = { view: { cam, fitAll() {}, requestRender() {} } };
+  const byNumber = (App.prototype as any).viewByNumber;
+  byNumber.call(host, 4);
+  const top = { ortho: cam.ortho, flat: cam.flatForNow };
+  cam.orbit(30, 0);
+  const turned = cam.ortho;
+  byNumber.call(host, 2);
+  byNumber.call(host, 1);
+  check("Top by its number key: flat until turned, then in perspective", top.ortho && top.flat && !turned, { top, turned });
+  check("1 after Front: the default view, in perspective", !cam.ortho, cam.ortho);
+}
 // Ctrl+S with the cursor in a size box saves the project (it went to the browser's Save Page window). Ctrl+F there is
 // left to the browser.
 {

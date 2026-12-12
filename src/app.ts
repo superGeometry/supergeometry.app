@@ -2429,6 +2429,9 @@ export class App implements AppContext {
       [[-1, 0, 0], [0, -1, 0]],
     ];
     const [normal, xDir] = views[n - 2];
+    // (In perspective: seen flat until the view is turned by hand, as from the view cube and the Views list. The keys
+    // left it in perspective.)
+    cam.flatUntilTurned();
     cam.lookAlong(normal, xDir);
   }
 
