@@ -388,6 +388,8 @@ export function checkStep(s: Loose, at: number, steps: Map<string, string>, bodi
 /** A value set at a path ("entities.0.w") in a step. */
 function setAt(obj: Loose, path: string, value: unknown): void {
   const keys = path.split(".");
+  // (Not the language's own links between objects: "__proto__.x" set x on every object in the page.)
+  if (keys.some((k) => k === "__proto__" || k === "prototype" || k === "constructor")) throw new Error(`Nothing at "${path}" in that step.`);
   let o = obj as Record<string, unknown>;
   for (const k of keys.slice(0, -1)) {
     if (o[k] == null || typeof o[k] !== "object") throw new Error(`Nothing at "${path}" in that step.`);

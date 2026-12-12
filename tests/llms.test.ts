@@ -310,6 +310,16 @@ const build = async (features: unknown[], body: string) => after(features as Fea
   let said = "";
   try { await sg.change("plate", { distance: "8 mm" }); } catch (e) { said = (e as Error).message; }
   check("sg.change refuses a distance with its unit, and the step keeps its 6", said.includes(`"distance"`) && (app.store.doc.features[1] as any).distance === 6, said);
+  // A dotted key through the language's own links: refused (it set the value on every object in the page).
+  const links: string[] = [];
+  for (const key of ["__proto__.sgLeak", "source.__proto__.sgLeak", "__proto__"]) {
+    try {
+      await sg.change("plate", { [key]: 1 });
+    } catch (e) {
+      links.push((e as Error).message);
+    }
+  }
+  check("sg.change through __proto__: refused, nothing set on every object", links.length === 3 && links.every((m) => /Nothing at/.test(m)) && ({} as any).sgLeak === undefined && (app.store.doc.features[1] as any).distance === 6, links);
   r = await sg.change("plate", { distance: 8 });
   check("sg.change of the distance to 8: a plate 8 thick", r.ok && near(r.bodies[0].volume, 19200, 1e-6), r);
   // A change leaves what it does not give as the step has it. A cut made deeper became a body of its own (the short
