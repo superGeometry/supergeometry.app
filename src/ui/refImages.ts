@@ -528,7 +528,17 @@ export class RefImages {
     try {
       const raw = await idbGet(KEY);
       const all = raw ? (JSON.parse(raw) as Saved[]) : [];
-      for (const s of all) if (s.refs?.length) this.fit(this.make(s.refs, { x: s.x * innerWidth, y: s.y * innerHeight, w: s.w, h: s.h }, s.active, s.min), true);
+      // (Each window as far as it can be read: a place or size that isn't a number puts it where a new one goes, a
+      // picture that isn't one is left out. It opened nowhere in particular and could not be dragged, and a window
+      // whose pictures were not a list stopped the windows after it from coming back.)
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+      for (const s of Array.isArray(all) ? all : []) {
+        const refs = Array.isArray(s?.refs) ? s.refs.filter((r) => typeof r?.src === "string" && r.src).map((r) => ({ name: String(r.name ?? ""), src: r.src })) : [];
+        if (!refs.length) continue;
+        const at = { x: n(s.x) * innerWidth, y: n(s.y) * innerHeight, w: n(s.w), h: n(s.h) };
+        const place = Object.values(at).every(Number.isFinite) ? at : this.spot();
+        this.fit(this.make(refs, place, Number.isInteger(s.active) ? s.active : 0, s.min === true), true);
+      }
     } catch {
       // nothing kept, or unreadable: start with none
     }
