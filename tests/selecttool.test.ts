@@ -374,4 +374,20 @@ function appWith(features: any[]) {
   check("the seam and a rim picked, Fillet: the rim alone, the step made", es.length === 1 && !s.app.result.errors.length, { n: es.length, errors: s.app.result.errors });
 }
 
+// ---- Shapes of two sketches picked, Delete: each sketch loses the shape picked in it, in one undo step. (The first
+// sketch lost the shapes with the other's numbers too, and the other kept its own.)
+{
+  const s = appWith([sketch("S1", XY(0), [rect("a", 0, 0, 10, 10), rect("a2", 15, 0, 25, 10)]), sketch("S2", XY(0), [rect("b", 30, 0, 40, 10), rect("b2", 45, 0, 55, 10)])]);
+  await s.build();
+  const at = (id: string, x: number) => arrangement(s.store.find<any>(id).entities).regions.findIndex((r: any) => r.outer.poly.some((p: number[]) => Math.abs(p[0] - x) < 1e-9));
+  s.app.setSelection([{ kind: "profile", sketch: "S1", region: at("S1", 0) }, { kind: "profile", sketch: "S2", region: at("S2", 55) }]);
+  s.act("delete").run();
+  await s.settle();
+  const ids = (id: string) => s.store.find<any>(id).entities.map((e: any) => e.id).join();
+  const one = ids("S1") === "a2" && ids("S2") === "b";
+  s.store.undo();
+  await s.settle();
+  check("a shape of each of two sketches picked, Delete: those two gone, the others kept, one undo brings both back", one && ids("S1") === "a,a2" && ids("S2") === "b,b2", { S1: ids("S1"), S2: ids("S2") });
+}
+
 done();

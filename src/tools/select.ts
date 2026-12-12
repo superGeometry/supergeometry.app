@@ -1565,20 +1565,30 @@ export class SelectTool implements Tool {
 
   private deleteProfiles(): void {
     const sel = this.app.selection.filter((s): s is Extract<Sel, { kind: "profile" }> => s.kind === "profile");
-    const sk = sel[0] && this.app.store.find<SketchFeature>(sel[0].sketch);
-    if (!sk) return;
-    const arr = arrangement(this.app.sketchCurves(sk.id));
-    // Remove curves that only bound the selected regions (face outline curves aren't the sketch's).
-    const used = new Map<string, Set<number>>();
-    arr.regions.forEach((r) => {
-      for (const loop of [r.outer, ...r.holes]) for (const ref of loop.pieces) {
-        const src = arr.prims[arr.pieces[ref.piece].prim].src;
-        used.set(src, (used.get(src) ?? new Set()).add(r.index));
-      }
+    // Each sketch's own shapes picked, from each sketch. (Shapes of two sketches picked: the first sketch lost the
+    // shapes with the other's numbers, and the other sketch kept its own.)
+    const out = new Map<string, SketchFeature["entities"]>();
+    for (const id of new Set(sel.map((s) => s.sketch))) {
+      const sk = this.app.store.find<SketchFeature>(id);
+      if (!sk) continue;
+      const arr = arrangement(this.app.sketchCurves(sk.id));
+      // Remove curves that only bound the selected regions (face outline curves aren't the sketch's).
+      const used = new Map<string, Set<number>>();
+      arr.regions.forEach((r) => {
+        for (const loop of [r.outer, ...r.holes]) for (const ref of loop.pieces) {
+          const src = arr.prims[arr.pieces[ref.piece].prim].src;
+          used.set(src, (used.get(src) ?? new Set()).add(r.index));
+        }
+      });
+      const chosen = new Set(sel.filter((s) => s.sketch === id).map((s) => s.region));
+      const doomed = [...used].filter(([, rs]) => [...rs].every((r) => chosen.has(r))).map(([id]) => id);
+      out.set(id, sk.entities.filter((e) => !doomed.includes(e.id)));
+    }
+    if (!out.size) return;
+    // (One undo step for them all.)
+    this.app.store.commit((d) => {
+      d.features = d.features.map((f) => (f.type === "sketch" && out.has(f.id) ? { ...f, entities: out.get(f.id)! } : f));
     });
-    const chosen = new Set(sel.map((s) => s.region));
-    const doomed = [...used].filter(([, rs]) => [...rs].every((r) => chosen.has(r))).map(([id]) => id);
-    this.app.store.update(sk.id, { entities: sk.entities.filter((e) => !doomed.includes(e.id)) });
     this.app.setSelection([]);
   }
 
