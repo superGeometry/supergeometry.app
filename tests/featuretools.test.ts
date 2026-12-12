@@ -633,4 +633,26 @@ function appWith(features: any[]) {
   s.app.setTool(null);
 }
 
+// ---- Two pick slots, the second tapped and filled first: the first waits for the next tap. (No slot waited: a tap
+// on the model did nothing, and nothing said why.)
+{
+  const { TwoPointAxisOp } = await import("../src/tools/axisOps");
+  const s = appWith(block("B", 40, 30, 20));
+  await s.build();
+  let next: any = null;
+  s.app.view.pick = () => next;
+  const op: any = new TwoPointAxisOp(s.app);
+  s.open(op);
+  const slots = () => s.log.panel.items.filter((i: any) => i.type === "slot");
+  slots()[1].onClick();
+  next = { kind: "origin", point: [0, 0, 0] };
+  op.tap({ x: 0, y: 0, type: "mouse", tol: 4 });
+  const waits = slots().map((i: any) => !!i.active);
+  next = { kind: "origin", point: [10, 20, 5] };
+  op.tap({ x: 100, y: 200, type: "mouse", tol: 4 });
+  await s.settle();
+  const ax = s.store.doc.features.find((f: any) => f.type === "axis") as any;
+  check("Axis through two points, its second point picked first: the first point's slot waits, the next tap fills it and the axis is made", waits[0] && !waits[1] && !!ax && near(ax.origin[0], 10) && near(ax.dir[0] * 10 + ax.dir[1] * 20 + ax.dir[2] * 5, -Math.hypot(10, 20, 5), 1e-6), { waits, ax });
+}
+
 done();

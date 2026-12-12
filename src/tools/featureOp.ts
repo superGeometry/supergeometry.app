@@ -439,7 +439,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
       if (slot.rejectHint) this.app.ui.toast(slot.rejectHint);
       return;
     }
-    if (!slot.multi) this.active = this.slots.findIndex((s, i) => i > this.active && !s.filled());
+    if (!slot.multi) this.active = this.nextEmpty();
     this.render();
     if (this.finishWhenPicked && this.ready()) return void this.finishIfOk();
     this.update();
@@ -453,7 +453,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
   pickBody(id: string): boolean {
     const slot = this.slots[this.active];
     if (!slot || !slot.accept({ kind: "body", body: id, point: [0, 0, 0] } as unknown as PickHit)) return false;
-    if (!slot.multi) this.active = this.slots.findIndex((s, i) => i > this.active && !s.filled());
+    if (!slot.multi) this.active = this.nextEmpty();
     this.render();
     if (this.finishWhenPicked && this.ready()) {
       void this.finishIfOk();
@@ -520,7 +520,16 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
 
   private advance(): void {
     const s = this.slots[this.active];
-    if (s && !s.multi) this.active = this.slots.findIndex((x, i) => i > this.active && !x.filled());
+    if (s && !s.multi) this.active = this.nextEmpty();
+  }
+
+  /**
+   * The slot to wait in after one took its pick: the next empty one, else an empty one before it. (A second slot
+   * tapped and filled first left the first empty with nothing waiting: a tap on the model did nothing.)
+   */
+  private nextEmpty(): number {
+    const after = this.slots.findIndex((x, i) => i > this.active && !x.filled());
+    return after >= 0 ? after : this.slots.findIndex((x) => !x.filled());
   }
 
   private showSlotHighlights(): void {
