@@ -2182,7 +2182,11 @@ export class App implements AppContext {
       return;
     }
     const target = e.target as HTMLElement;
-    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
+      // (Ctrl+S with the cursor in a size box saves the project too: it opened the browser's own Save Page window.)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") (e.preventDefault(), this.save());
+      return;
+    }
     // A drop-down list keeps the keys it uses itself (a letter to find an item, the arrows, Space): in a sketch, T on
     // a pattern's Between / Total list switched to Trim and Backspace there deleted the picked curves. Enter, Escape,
     // a number and Ctrl keys still go on.

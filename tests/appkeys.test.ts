@@ -439,6 +439,24 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Ctrl+Z, Ctrl+Y: the drag under way broken off first", told.join() === "break,break", told);
   app.input = was;
 }
+// Ctrl+S with the cursor in a size box saves the project (it went to the browser's Save Page window). Ctrl+F there is
+// left to the browser.
+{
+  const box = g.document.createElement("input");
+  box.tagName = "INPUT";
+  body.append(box);
+  let saved = 0;
+  const save = app.save;
+  app.save = () => saved++;
+  let stopped = false;
+  press("s", { ctrlKey: true, target: box, preventDefault: () => (stopped = true) });
+  let found = false;
+  press("f", { ctrlKey: true, target: box, preventDefault: () => (found = true) });
+  app.save = save;
+  check("Ctrl+S in a size box saves the project", saved === 1 && stopped, { saved, stopped });
+  check("Ctrl+F in a size box is the browser's", !found);
+  box.remove();
+}
 // Space or Enter with the focus left on a button clicked with the mouse (Undo): the button is not clicked again. One
 // reached with Tab still is.
 {
