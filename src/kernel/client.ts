@@ -26,6 +26,14 @@ export class KernelClient {
   private regenQueued: { features: Feature[]; saved: boolean; resolve: (r: RegenResult | null) => void } | null = null;
   /** The last answer's meshes by key: the worker sends a mesh once, then just its key. */
   private meshes = new Map<number, BodyMesh>();
+  /**
+   * Every engine counts its mesh keys from 1, and the view keeps what it drew for a body whose key is the same: a
+   * fresh engine (after Stop, after the engine died, a spare swapped in) gave a changed body the key the old engine
+   * had given it before, and the old shape stayed on screen. The page's keys are the engine's plus this, new for
+   * each engine.
+   */
+  private keyBase = 0;
+  private static engines = 0;
 
   /**
    * The engine's memory never shrinks: what a step frees is used again by
@@ -153,6 +161,7 @@ export class KernelClient {
   private start(): void {
     // A fresh worker sends every mesh again.
     this.meshes = new Map();
+    this.keyBase = ++KernelClient.engines * 2 ** 32;
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = this.handler;
     this.watchDeath(this.worker);
@@ -233,7 +242,8 @@ export class KernelClient {
     this.watchDeath(this.worker);
     this.ready = Promise.resolve();
     // It sends meshes it already sent (to us, while warming) as keys only.
-    this.meshes = new Map(s.bodies.map((b) => [b.key, b]));
+    const base = (this.keyBase = ++KernelClient.engines * 2 ** 32);
+    this.meshes = new Map(s.bodies.map((b) => [base + b.key, { ...b, key: base + b.key }]));
   }
 
   /**
@@ -450,8 +460,9 @@ export class KernelClient {
   /** Meshes sent as their key only (unchanged bodies): the ones the page has. */
   private withMeshes(result: RegenResult): RegenResult {
     const bodies = result.bodies.map((b) => {
-      if (!(b as { same?: boolean }).same) return b;
-      const had = this.meshes.get(b.key)!;
+      const key = this.keyBase + b.key;
+      if (!(b as { same?: boolean }).same) return { ...b, key };
+      const had = this.meshes.get(key)!;
       // (The same object when nothing about it changed: the view keeps what it drew.)
       return had.id === b.id && had.name === b.name ? had : { ...had, id: b.id, name: b.name };
     });

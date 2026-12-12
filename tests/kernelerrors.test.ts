@@ -232,6 +232,63 @@ const errorOf = (r: any, id: string) => r.errors.find((e: any) => e.featureId ==
     check("a spare that dies while it gets ready: another is got ready and swapped in", !!dying && FakeEngine.made.length === before + 1 && (client as any).worker === FakeEngine.made[before], { engines: FakeEngine.made.length - before });
   }
 }
+// ---------------------------------------------------------------- the page: mesh keys of a fresh engine
+// Each engine counts its mesh keys from 1, and the view keeps what it drew for a body with the same key: a fresh
+// engine's changed body must not come under the key the old engine gave the old shape.
+{
+  class KeyEngine {
+    static made: KeyEngine[] = [];
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    onerror: ((e: unknown) => void) | null = null;
+    key = 1;
+    sent = new Set<number>();
+    gone = false;
+    hold = false;
+    constructor() {
+      KeyEngine.made.push(this);
+    }
+    postMessage(data: { id: number; msg: { type: string; features?: { size?: number }[] } }) {
+      setTimeout(() => {
+        if (this.gone) return;
+        const { id, msg } = data;
+        if (msg.type === "init") return this.onmessage?.({ data: { id, msg: { type: "ready" } } });
+        if (msg.type !== "regenerate" || this.hold) return;
+        const size = msg.features![0].size!;
+        // (The engine's way: a new key for a new shape, the key alone for one the page has.)
+        const k = size === (this as any).lastSize ? (this as any).lastKey : this.key++;
+        const same = this.sent.has(k);
+        (this as any).lastSize = size;
+        (this as any).lastKey = k;
+        this.sent = new Set([k]);
+        const body = same ? { id: "B1", name: "Body", key: k, same: true } : { id: "B1", name: "Body", key: k, size };
+        this.onmessage?.({ data: { id, msg: { type: "regenerated", result: { bodies: [body], sketchPlanes: {}, sketchBoundaries: {}, planes: [], axes: [], errors: [], ms: 0, memoryMB: 50, kernelStackKB: 5 } } } });
+      }, 0);
+    }
+    terminate() {
+      this.gone = true;
+    }
+  }
+  (globalThis as any).Worker = KeyEngine;
+  const { KernelClient } = await import("../src/kernel/client");
+  const quiet = console.error;
+  console.error = () => {};
+  const client = new KernelClient();
+  await client.ready;
+  const at = (size: number) => [{ id: "b", name: "Block", type: "box", size }] as unknown as Feature[];
+  const a = await client.regenerate(at(10), true);
+  const again = await client.regenerate(at(10), true);
+  // The block made 20 long; the engine dies on it and a fresh one builds it.
+  KeyEngine.made[0].hold = true;
+  const lost = client.regenerate(at(20), true);
+  await new Promise((done) => setTimeout(done, 10));
+  KeyEngine.made[0].onerror?.({ message: "out of memory" });
+  await lost;
+  const b = await client.regenerate(at(20), true);
+  console.error = quiet;
+  const was = a!.bodies[0] as any, now = b!.bodies[0] as any;
+  check("an unchanged body keeps its key and mesh on the same engine", again!.bodies[0] === was);
+  check("a fresh engine's changed body comes under a key the old shape never had", KeyEngine.made.length === 2 && now.size === 20 && now.key !== was.key, { was: was.key, now: now.key });
+}
 // ---------------------------------------------------------------- the page: a round with no end, and one slept through
 // An engine that says it began the round and answers when told to (never, for a round with no end). The page gives
 // a round up after BLEND_LIMIT_MS of the time it saw pass - not of the clock's, which runs on while a phone is
