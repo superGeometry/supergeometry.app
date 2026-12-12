@@ -497,7 +497,7 @@ const feature = (kind: "boss" | "rib" | "lip" | "snap" | "hole"): Demo => (t, s)
   s.box([-16, -12, 0], [16, 12, 6], GREY);
   say(s, t, 0, kind === "hole" ? "Tap a flat face where the hole goes." : kind === "boss" ? "Tap a flat face where the boss stands." : "Tap a flat face where the hook stands.");
   const on = h.tap(0.08, 0.3, [0, 0, 6]);
-  say(s, t, 0.36, kind === "hole" ? "Pick its size, its head and how deep - or right through." : kind === "boss" ? "Type how wide and how tall. A hole for the screw, ribs at its foot." : "Type its size: the arm springs, the barb catches.");
+  say(s, t, 0.36, kind === "hole" ? "Pick its size, its head and how deep - or right through." : kind === "boss" ? "Type how wide and how tall. A hole for the screw; Ribs puts ribs at its foot." : "Type its size: the arm springs, the barb catches.");
   const p = on ? span(t, 0.42, 0.8) : 0;
   h.away(0.5);
   if (on && p < 0.05) spot(s, [0, 0, 6.05]);
@@ -512,7 +512,7 @@ const feature = (kind: "boss" | "rib" | "lip" | "snap" | "hole"): Demo => (t, s)
     }
   } else if (kind === "boss") {
     if (p > 0.02) {
-      // (Its feet first: four small ribs from the plate up its side.)
+      // (Its feet first: four small ribs from the plate up its side - what Ribs 4 makes; a new boss has none.)
       for (const a of [45, 135, 225, 315]) s.moved((q) => turn(q, a), () => s.prism([[5.5, -1, 6], [11, -1, 6], [5.5, -1, 6 + 7 * p]], [0, 2, 0], ADD));
       s.cyl([0, 0], 6, 6, 6 + 12 * p, ADD);
       s.disc([0, 0], 2.6, 6.03 + 12 * p, DARK, { layer: 2 });
