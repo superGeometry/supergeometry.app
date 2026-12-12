@@ -16,7 +16,7 @@ import { findAction, flatten, openCommandSearch, showShortcuts } from "./ui/comm
 import { appKey, customKeys, KeyRunner, strokeOf, type KeyCommand } from "./ui/keymap";
 import { setKeySource, showKeys } from "./ui/keysWindow";
 import type { EdgeFeature, EdgeRef, ExtrudeFeature, FaceRef, ExtrudeSource, Feature, FillToPlaneFeature, ThickenFeature, FreeformEditFeature, FreeformFeature, ImageFeature, LoftFeature, PathRef, PinDef, PinOf, PlaneDef, PlaneFeature, ProjectDoc, RevolveFeature, ShellFeature, SketchEntity, SketchFeature, SplitFeature, SweepFeature, TransformFeature, Units, Vec2, Vec3 } from "./doc/types";
-import { emptyDoc } from "./doc/types";
+import { bodyColor, emptyDoc } from "./doc/types";
 import { editedStep, reopenWhyNot, retypeMove } from "./doc/freeformEdits";
 import { DragTyping } from "./tools/dragTyping";
 import { createVariable, insertFile, insertImage, acceptFor, MESH_MAX } from "./io/insert";
@@ -1635,7 +1635,7 @@ export class App implements AppContext {
     const made: Feature[] = [];
     const renamed = new Map<string, string>();
     for (const b of bodies) {
-      const blob = await this.kernel.export(features, "step", [b.id], this.store.doc.colors);
+      const blob = await this.kernel.export(features, "step", [b.id], this.shownColors());
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let bin = "";
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -3192,6 +3192,15 @@ export class App implements AppContext {
     this.ui.toast(`Exported “${sk.name}” as ${as.toUpperCase()}`);
   }
 
+  /**
+   * The bodies' colours as they are shown, for the files written: a project saved with the first, brighter colours
+   * shows their softer versions, and its files had the bright ones.
+   */
+  private shownColors(): Record<string, string> | undefined {
+    const c = this.store.doc.colors;
+    return c && Object.fromEntries(Object.entries(c).map(([id, hex]) => [id, bodyColor(hex) ?? hex]));
+  }
+
   /** The bodies to export (chosen, else shown) with their fine meshes - for GLB. */
   private async fineMeshes(ids: string[]): Promise<{ name: string; positions: Float32Array; indices: Uint32Array; color?: string; opacity?: number }[]> {
     const fine = JSON.parse(await (await this.kernel.export(this.store.doc.features, "mesh", ids)).text()) as { id: string; positions: number[]; indices: number[] }[];
@@ -3200,7 +3209,7 @@ export class App implements AppContext {
       const b = this.result?.bodies.find((x) => x.id === id);
       const m = fine.find((x) => x.id === id);
       if (!b) return [];
-      return [{ name: names[id] ?? b.name, positions: m ? new Float32Array(m.positions) : b.positions, indices: m ? new Uint32Array(m.indices) : b.indices, color: this.store.doc.colors?.[id], opacity: this.store.doc.opacity?.[id] }];
+      return [{ name: names[id] ?? b.name, positions: m ? new Float32Array(m.positions) : b.positions, indices: m ? new Uint32Array(m.indices) : b.indices, color: this.shownColors()?.[id], opacity: this.store.doc.opacity?.[id] }];
     });
   }
 
@@ -3300,8 +3309,8 @@ export class App implements AppContext {
         if (format === "glb") blob = new Blob([glb(await this.fineMeshes([b.id]), names[b.id] ?? b.name) as BlobPart]);
         else if (format === "3mf") {
           const [m] = await this.fineMeshes([b.id]);
-          blob = await exportThreeMF([m], m.name, await this.kernel.export(this.store.doc.features, "step", [b.id], this.store.doc.colors, this.store.doc.names));
-        } else blob = await this.kernel.export(this.store.doc.features, format, [b.id], this.store.doc.colors, this.store.doc.names);
+          blob = await exportThreeMF([m], m.name, await this.kernel.export(this.store.doc.features, "step", [b.id], this.shownColors(), this.store.doc.names));
+        } else blob = await this.kernel.export(this.store.doc.features, format, [b.id], this.shownColors(), this.store.doc.names);
         files.push({ name: fileName(b.id, b.name), data: new Uint8Array(await blob.arrayBuffer()) });
       }
       const out = await zip(files);
@@ -3321,14 +3330,14 @@ export class App implements AppContext {
     if (!bodies.length) return this.ui.toast("Nothing to export");
     try {
       this.ui.setStatus("Exporting 3MF…");
-      const step = await this.kernel.export(this.store.doc.features, "step", bodies.map((b) => b.id), this.store.doc.colors, this.store.doc.names);
+      const step = await this.kernel.export(this.store.doc.features, "step", bodies.map((b) => b.id), this.shownColors(), this.store.doc.names);
       // A fine mesh, as for STL (the view's is coarse: round faces came out faceted in the slicer).
       const fine = JSON.parse(await (await this.kernel.export(this.store.doc.features, "mesh", bodies.map((b) => b.id))).text()) as { id: string; positions: number[]; indices: number[] }[];
       const names = this.store.doc.names ?? {};
       const blob = await exportThreeMF(
         bodies.map((b) => {
           const m = fine.find((x) => x.id === b.id);
-          return { name: names[b.id] ?? b.name, positions: m ? new Float32Array(m.positions) : b.positions, indices: m ? new Uint32Array(m.indices) : b.indices, color: this.store.doc.colors?.[b.id] };
+          return { name: names[b.id] ?? b.name, positions: m ? new Float32Array(m.positions) : b.positions, indices: m ? new Uint32Array(m.indices) : b.indices, color: this.shownColors()?.[b.id] };
         }),
         this.store.doc.name,
         step,
@@ -3349,7 +3358,7 @@ export class App implements AppContext {
     if (!take.length) return this.ui.toast("Nothing to export");
     try {
       this.ui.setStatus(`Exporting ${bodies.length ? `${bodies.length} bod${bodies.length > 1 ? "ies" : "y"} as ` : ""}${format.toUpperCase()}…`);
-      const blob = await this.kernel.export(this.store.doc.features, format, take, this.store.doc.colors, this.store.doc.names);
+      const blob = await this.kernel.export(this.store.doc.features, format, take, this.shownColors(), this.store.doc.names);
       await this.deliver(blob, `${this.exportName(take)}.${format === "step" ? "step" : "stl"}`, how);
     } catch (err) {
       this.ui.toast(`Export failed: ${(err as Error).message}`, "error");

@@ -344,4 +344,12 @@ async function tab() {
   check("a build of the project left, finished after another was opened: not shown in it, nor taken for its build", shown.length === 0 && t.app.builtOnce === false, { shown: shown.length, builtOnce: t.app.builtOnce });
 }
 
+{
+  // A project saved with the first, brighter body colours shows their softer versions: its files are written with
+  // those too (they had the bright ones).
+  const shown = (App.prototype as any).shownColors.call({ store: { doc: { colors: { a: "#e05a4f", b: "#123456" } } } });
+  const none = (App.prototype as any).shownColors.call({ store: { doc: {} } });
+  check("an old project's bright colour is written to files as the softer one it is shown as; other colours as they are", shown.a === "#b9726b" && shown.b === "#123456" && none === undefined, shown);
+}
+
 done();

@@ -6,6 +6,7 @@
 // from then on - its colour on the model, its mass in the sheet.
 
 import type { MaterialDef } from "../doc/types";
+import { bodyColor } from "../doc/types";
 import type { BodyProps } from "../kernel/protocol";
 import { el } from "../ui/ui";
 import { caretToEnd, textField } from "../ui/textField";
@@ -241,7 +242,7 @@ export class BimTool implements Tool {
       const p = this.props.get(b.id);
       const row = el("button", `bim-body${picked.has(b.id) ? " on" : ""}`);
       const dot = el("span", "bim-swatch");
-      dot.style.background = doc.colors?.[b.id] ?? "#b9bec7";
+      dot.style.background = bodyColor(doc.colors?.[b.id]) ?? "#b9bec7";
       const text = el("span", "bim-body-text");
       text.append(el("span", "bim-body-name", `${i + 1}. ${doc.names?.[b.id] ?? b.name}`), el("span", "bim-sub", m ? m.name : "No material yet"));
       const mass = el("span", "bim-mass", m && p ? fmtMass(massOf(m, p.volume)) : p ? fmtVolume(p.volume) : "");
