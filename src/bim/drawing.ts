@@ -522,7 +522,13 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   const fingers = new Map<number, [number, number]>();
   let pinch: { d: number; mid: [number, number] } | null = null;
   let pan: { id: number; x: number; y: number; moved: boolean; deselect: boolean } | null = null;
-  const pair = (): [[number, number], [number, number]] => {
+  /** The drag taken back: what it held stays where it was. */
+  const dropDrag = () => {
+    drag = null;
+    draft = null;
+    render();
+  };
+  const pair =(): [[number, number], [number, number]] => {
     const [a, b] = [...fingers.values()];
     return [a, b];
   };
@@ -541,11 +547,7 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
     }
     if (fingers.size >= 2) {
       // A second finger: no dragging of what the first one held; the two zoom and move the sheet.
-      if (drag) {
-        drag = null;
-        draft = null;
-        render();
-      }
+      if (drag) dropDrag();
       pan = null;
       const [a, b] = pair();
       pinch = { d: Math.hypot(b[0] - a[0], b[1] - a[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
@@ -723,6 +725,9 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
       return;
     }
     if (!drag || e.pointerId !== drag.id) return;
+    // Cut short by the system (a call, a swipe from the edge): the drag is taken back and a tap is no tap. (What was
+    // dragged stayed where the drag broke off, and a dimension pressed with a tool on gave the tool a pick.)
+    if (e.type === "pointercancel") return dropDrag();
     const moved = drag.moved;
     const tap = drag.tap;
     drag = null;
@@ -1644,6 +1649,18 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
     // tool behind the sheet, Delete with nothing picked on it deleted the bodies picked in the model). Undo, redo and
     // save still are.
     if (!((e.ctrlKey || e.metaKey) && /^[zys]$/i.test(e.key))) e.stopPropagation();
+    // In the middle of a drag: Escape, or Ctrl+Z once it has moved, takes back the drag alone. (It went on, and the
+    // release put it down: after Escape where it was let go, after Ctrl+Z with what was undone back again.) Undo or
+    // redo with nothing moved yet ends the drag and is the app's as ever.
+    if (drag) {
+      const undo = (e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key);
+      if (e.key === "Escape" || (undo && drag.moved && e.key.toLowerCase() === "z" && !e.shiftKey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return dropDrag();
+      }
+      if (undo) dropDrag();
+    }
     if (into.closest?.("select")) return;
     if (e.key === "Escape") {
       e.preventDefault();

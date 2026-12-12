@@ -355,4 +355,59 @@ check("the project as saved has every distance a number", !JSON.stringify(store.
   const inDialog = key("Escape", { target: { closest: (s: string) => (s.includes(".dialog") ? {} : null) } });
   check("Escape in one of the workspace's windows: left to the window", !inDialog.stopped && !inDialog.prevented && !!sheetEl(), inDialog);
 }
+
+// ---- Drags broken off: a system cancel, Escape and Ctrl+Z in the middle of a note's drag take the drag back (the
+// note stayed where the drag broke off; after Ctrl+Z the release put back what was undone).
+{
+  const note = (text: string, at: [number, number]) => {
+    tool("Note");
+    ev("pointerdown", at[0], at[1]);
+    ev("pointerup", at[0], at[1]);
+    const box = tree(sheet).find((x: any) => x.classList.contains("bim-note-input"));
+    box.value = text;
+    box.fire("keydown", { key: "Enter" });
+  };
+  note("A", [300, 40]);
+  await settle(2);
+  note("B", [300, 80]);
+  await settle(2);
+  const B = () => opts().notes.find((n: any) => n.text === "B");
+  check("two notes on the sheet", opts().notes.length === 2 && !!B(), opts().notes);
+  const half = (o: { id?: number } = {}) => {
+    pid++;
+    const id = o.id ?? pid;
+    ev("pointerdown", 300, 80, { ann: B()!.id, id });
+    for (let i = 1; i <= 3; i++) ev("pointermove", 300 + 10 * i, 80, { ann: B()!.id, id });
+    return id;
+  };
+  const steps = () => (store as any).undoStack?.length ?? JSON.stringify(store.doc).length;
+  {
+    const was = steps();
+    const id = half();
+    ev("pointercancel", 330, 80, { ann: B()!.id, id });
+    await settle(3);
+    check("a note's drag cut short by the system: the note stays where it was, nothing saved", B()!.x === 300 && steps() === was, [B(), steps(), was]);
+  }
+  {
+    const id = half();
+    const e = key("Escape");
+    ev("pointerup", 330, 80, { ann: B()!.id, id });
+    await settle(3);
+    check("Escape in the middle of a note's drag: the note goes back", B()!.x === 300 && e.prevented, B());
+  }
+  {
+    const id = half();
+    const e = key("z", { ctrlKey: true });
+    if (!e.stopped) store.undo();
+    ev("pointerup", 330, 80, { ann: B()!.id, id });
+    await settle(3);
+    check("Ctrl+Z in the middle of a note's drag: only the drag is taken back (note B stays, at its place)", B()?.x === 300 && opts().notes.length === 2, opts().notes);
+  }
+  {
+    const id = half();
+    ev("pointerup", 330, 80, { ann: B()!.id, id });
+    await settle(3);
+    check("a whole drag still moves the note", Math.abs(B()!.x - 330) < 1e-6, B());
+  }
+}
 done();
