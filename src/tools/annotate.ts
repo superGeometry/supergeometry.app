@@ -504,6 +504,8 @@ export class PinLayer {
   /** How wide each label is (measured once: this runs every frame). */
   private widths: number[] = [];
   private visible = true;
+  /** The pins of bodies all hidden (by Items or by isolating): not shown, value nor line. */
+  private off: boolean[] = [];
   private host = document.getElementById("pins")!;
 
   constructor(private view: Viewport) {
@@ -511,19 +513,21 @@ export class PinLayer {
     view.frameHooks.add(() => this.layout());
   }
 
-  set(pins: PinDef[], visible: boolean): void {
+  set(pins: PinDef[], visible: boolean, off: boolean[] = []): void {
     this.lines.forEach((l) => (this.group.remove(l.group), l.dispose()));
     this.labels.forEach((l) => l.remove());
     this.light(null);
     this.pins = pins;
     this.visible = visible;
+    this.off = off;
     this.widths = [];
     this.lines = [];
-    this.labels = pins.map((p) => {
+    this.labels = pins.map((p, i) => {
       if ((p.a && p.b) || (p.path && p.path.length > 1)) {
         const l = new DimLine(this.view, 0x8fb4ff);
         if (p.path && p.path.length > 1) l.setPath(p.path);
         else l.set(p.a!, p.b!);
+        l.group.visible = !off[i];
         this.group.add(l.group);
         this.lines.push(l);
       }
@@ -579,7 +583,7 @@ export class PinLayer {
       const s = this.view.toScreen(p.at);
       const tag = this.labels[i];
       // (The one pointed at shows even with the pinned ones switched off: that is how to tell which it is.)
-      tag.hidden = (!this.visible && i !== this.litAt) || !s;
+      tag.hidden = ((!this.visible || !!this.off[i]) && i !== this.litAt) || !s;
       if (!s || tag.hidden) return;
       const w = (this.widths[i] ||= tag.offsetWidth || 60);
       let y = s[1];

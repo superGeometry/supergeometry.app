@@ -827,10 +827,13 @@ export class App implements AppContext {
 
   private showPins(): void {
     // (Only when they changed: this runs with every model made, a drag's previews too.)
-    const key = JSON.stringify([this.pins, settings.value.showPinned]);
+    // A pin of bodies that are all hidden (in Items, or left out by isolating) is hidden with them. (Its value and
+    // line stayed in the air where the body had been.)
+    const off = this.pins.map((p) => !!p.of?.length && p.of.every((o) => this.view.isHidden(o.body)));
+    const key = JSON.stringify([this.pins, settings.value.showPinned, off]);
     if (key === this.pinsShown) return;
     this.pinsShown = key;
-    this.pinLayer.set(this.pins, settings.value.showPinned);
+    this.pinLayer.set(this.pins, settings.value.showPinned, off);
   }
 
   /** Bodies and features seen at the last rebuild: anything new while isolating joins the isolated set. */
@@ -878,6 +881,7 @@ export class App implements AppContext {
     const hidden = new Set(this.store.doc.hidden);
     if (this.isolated) for (const b of this.result?.bodies ?? []) if (!this.isolated.includes(b.id)) hidden.add(b.id);
     this.view.setHidden(hidden);
+    this.showPins();
   }
 
   sketchPlane(id: string): PlaneDef | undefined {
