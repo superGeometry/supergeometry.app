@@ -37,7 +37,8 @@ const REFUSE = [
 export function pageFor(text: string): { src: string; shown: string; video?: "youtube" | "vimeo" } | { refuse: string; shown: string; open?: string } {
   let t = text.trim();
   if (!t) return { refuse: "Type a page's address, or paste a video's link (YouTube, Vimeo).", shown: "" };
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) {
+  // (An address with a port and no "https://" - example.com:8080 - is not a scheme of its own.)
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t) || /^[\w-]+(\.[\w-]+)+:\d+([/?#]|$)/.test(t)) {
     // Words, not an address: nothing here can search (search sites refuse to be shown inside a page).
     if (/\s/.test(t) || !/\.[a-z]{2,}/i.test(t)) return { refuse: "Type a page's address (like wikipedia.org), or paste a video's link.", shown: t };
     t = `https://${t}`;
@@ -50,16 +51,21 @@ export function pageFor(text: string): { src: string; shown: string; video?: "yo
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return { refuse: "Only web pages (http, https) open here.", shown: text };
   const host = u.hostname.replace(/^(www|m|music)\./, "");
+  // (YouTube's own host and its parts: another site whose name merely ends in "youtube.com" is not it.)
+  const youTube = host === "youtube.com" || host.endsWith(".youtube.com");
   // A YouTube video (watch, youtu.be, shorts, live, embed): its own player, which may be shown in a page.
   const yt =
-    host === "youtu.be" ? u.pathname.slice(1).split("/")[0] : host.endsWith("youtube.com") ? (u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{6,})/)?.[1] ?? null) : null;
+    host === "youtu.be" ? u.pathname.slice(1).split("/")[0] : youTube ? (u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{6,})/)?.[1] ?? null) : null;
   if (yt && /^[\w-]{6,}$/.test(yt)) {
-    const start = parseInt(u.searchParams.get("t") ?? u.searchParams.get("start") ?? "", 10);
+    // Where to start: seconds (90, 90s) or hours, minutes and seconds (1m30s, 1h2m3s), in the link or after #t=.
+    const at = u.searchParams.get("t") ?? u.searchParams.get("start") ?? new URLSearchParams(u.hash.slice(1)).get("t") ?? "";
+    const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(at.trim());
+    const start = hms ? Number(hms[1] ?? 0) * 3600 + Number(hms[2] ?? 0) * 60 + Number(hms[3] ?? 0) : parseInt(at, 10);
     const list = u.searchParams.get("list");
     const q = new URLSearchParams({ autoplay: "1", rel: "0", ...(start > 0 ? { start: String(start) } : {}), ...(list ? { list } : {}) });
     return { src: `https://www.youtube.com/embed/${yt}?${q}`, shown: u.href, video: "youtube" };
   }
-  if (host.endsWith("youtube.com"))
+  if (youTube)
     return {
       refuse: "YouTube won't show its pages inside another page. Find the video in a tab of its own, then copy its link (Share › Copy) and paste it here: it plays in this window, full screen too.",
       shown: u.href,
