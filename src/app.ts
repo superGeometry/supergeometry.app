@@ -1104,6 +1104,7 @@ export class App implements AppContext {
 
   private async regenerate(): Promise<void> {
     const features = this.store.doc.features;
+    const opened = this.opened;
     // (A change asked for while the project just opened is built behind what is shown: it is waited for - said so.)
     this.endQuiet();
     this.regenerating++;
@@ -1125,6 +1126,9 @@ export class App implements AppContext {
     // (Asked for before History's Play began, answered during it: not shown over the stage on show. Play ends by
     // asking again.)
     if (r && this.timelapse.state !== "idle") r = null;
+    // (Asked for in the project open before another was opened, and finished all the same: that project's bodies
+    // were shown in this one until its own were built, and it was taken for built here.)
+    if (r && this.opened !== opened) r = null;
     if (r) {
       const own = features === this.store.doc.features;
       // (The model was on screen: what is picked on it is found again on the new one.)
@@ -1224,6 +1228,8 @@ export class App implements AppContext {
 
   /** The project has been built once since it was opened; the files in it that have been built. */
   private builtOnce = false;
+  /** How many times another project has been opened (a build asked for before that is not this project's). */
+  private opened = 0;
   private builtFiles = new Set<string>();
 
   /**
@@ -2982,6 +2988,7 @@ export class App implements AppContext {
     await setCurrentProject(id);
     // The id and the document change together: an autosave due meanwhile went to the old project.
     this.projectId = id;
+    this.opened++;
     this.projectKept = kept;
     // (Its first build is one that may be too much: marked, as at the start.)
     this.builtOnce = false;

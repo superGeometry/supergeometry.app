@@ -315,4 +315,33 @@ async function tab() {
   check("Section View off, another project opened, Section View on: no cut of the first project's", kept && t.app.section === null, t.app.section);
 }
 
+{
+  // A project's build still under way (or still waiting for the engine to start) when another project is opened,
+  // and finished all the same: its bodies were shown in the project now open until that one's own were built, and
+  // the new project was taken for built (it was not shown as it was last built, meanwhile).
+  kv().clear();
+  const t = await tab();
+  t.store.add(ext("a"));
+  let answer!: (r: unknown) => void;
+  const shown: unknown[] = [];
+  Object.assign(t.app, {
+    regenerate: (App.prototype as any).regenerate,
+    opened: 0,
+    regenerating: 0,
+    builtOnce: false,
+    builtFiles: new Set(),
+    timelapse: { state: "idle" },
+    result: null,
+    made: null,
+    apply: (r: unknown) => shown.push(r),
+    keepBuiltSoon() {},
+    kernel: { running: false, newProject() {}, stop: async () => {}, regenerate: () => new Promise((done) => (answer = done)) },
+  });
+  const building = t.app.regenerate();
+  await t.call("switchProject", { format: "super", version: 2, name: "Other", units: "mm", features: [], variables: [], pins: [], hidden: [], names: {} }, "other");
+  answer({ bodies: [{ id: "a" }] });
+  await building;
+  check("a build of the project left, finished after another was opened: not shown in it, nor taken for its build", shown.length === 0 && t.app.builtOnce === false, { shown: shown.length, builtOnce: t.app.builtOnce });
+}
+
 done();
