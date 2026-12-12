@@ -435,6 +435,8 @@ class Numpad {
       return;
     } else if (k === "×") put("*");
     else if (k === "+" || k === "/") put(k);
+    // A second point in one number is not typed (a comma is one too): 2.5 then . and 3 gave 2.5.3, not a number.
+    else if (k === "." && /[.,]/.test((/[\d.,]*$/.exec(v.slice(0, s))?.[0] ?? "") + (/^[\d.,]*/.exec(v.slice(e))?.[0] ?? ""))) return;
     else put(k);
     t.value = v;
     this.selStart = s;

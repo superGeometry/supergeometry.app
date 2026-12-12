@@ -129,6 +129,19 @@ check("a key pressed by its edge and slid 12 px off: nothing typed", input.value
   press("−");
   press("4");
   check("− again (the sign off), then 4: 1742.5", box.value === "1742.5", box.value);
+  // A second point in one number: not typed (2.5.3 was no number). A comma is a point too.
+  press(".");
+  press("3");
+  check("a second point in 1742.5: not typed, the 3 is", box.value === "17432.5", box.value);
+  box.value = "2,5";
+  box.selectionStart = box.selectionEnd = 3;
+  press(".");
+  check("a point after 2,5: not typed", box.value === "2,5", box.value);
+  box.value = "8";
+  box.selectionStart = box.selectionEnd = 1;
+  press(".");
+  press("5");
+  check("the first point is: 8.5", box.value === "8.5", box.value);
   g.document.activeElement = null;
 }
 
