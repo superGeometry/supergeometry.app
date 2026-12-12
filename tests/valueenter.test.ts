@@ -157,4 +157,24 @@ for (const [typed, min, want, ends] of [
     [value, finished, said.slice(before)],
   );
 }
+// ---- A sketch pattern's count box by the model: a count that cannot be read, then Enter: said why, nothing applied
+// (it took the last values it could read, without a word).
+{
+  const { PatternBox } = await import("../src/tools/patternBox");
+  setUnits("mm");
+  for (const [typed, ends] of [["5", true], ["abc", false], ["1e999", false], ["", false], ["1", false]] as [string, boolean][]) {
+    const got: { count: number }[] = [];
+    let finished = false;
+    const b = new PatternBox(view, { count: 3, spacing: 10, measure: "between", onChange: (v) => got.push(v), onCommit: () => (finished = true) });
+    const box = (b as any).count;
+    const before = said.length;
+    typeThenEnter(box, typed);
+    check(
+      `pattern count "${typed}" then Enter: ${ends ? "applied, finished" : "not finished, said why"}`,
+      finished === ends && (ends ? got.at(-1)?.count === 5 : said.length === before + 1),
+      [got.at(-1), finished, said.slice(before)],
+    );
+    b.dispose();
+  }
+}
 done();

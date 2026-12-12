@@ -7,6 +7,7 @@ import { el } from "../ui/ui";
 import { numpadInput } from "../ui/numpad";
 import { selectAll } from "../ui/textField";
 import { evaluate, toDisplay, trim, UNIT_LABEL, units } from "../units";
+import { sayRefused } from "./annotate";
 import type { Viewport } from "../view/viewport";
 
 export interface PatternBoxOptions {
@@ -56,7 +57,15 @@ export class PatternBox {
       i.addEventListener("input", changed);
       i.addEventListener("keydown", (e) => {
         e.stopPropagation();
-        if (e.key === "Enter") opts.onCommit();
+        // A count or a spacing that cannot be read: said, and nothing applied - the tool stays as it was. (Enter took
+        // the last values that could be read, without a word.)
+        if (e.key === "Enter") {
+          const n = Number(this.count.value);
+          const d = evaluate(this.dist.value, "length");
+          if (!(Number.isFinite(n) && Math.round(n) >= 2)) return sayRefused(`Count: "${this.count.value.trim()}" is not a count - type a whole number, 2 or more`);
+          if (d === null) return sayRefused(`"${this.dist.value.trim()}" is not a size: type a number, a formula or a variable`);
+          opts.onCommit();
+        }
         if (e.key === "Escape") i.blur();
       });
     }

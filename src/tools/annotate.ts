@@ -22,6 +22,10 @@ let refused: ((words: string) => void) | null = null;
 export function dimRefusals(say: (words: string) => void): void {
   refused = say;
 }
+/** Why Enter was refused in another value box by the model (a pattern's count), said the same way. */
+export function sayRefused(words: string): void {
+  refused?.(words);
+}
 
 /** Dashed line a→b with screen-constant arrowheads at both ends. */
 class DimLine {
