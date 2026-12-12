@@ -879,7 +879,8 @@ export class Viewport {
 
   /** Each cap plane onto the cut (big enough to cover its body), and the cut's outline. */
   private placeCaps(): void {
-    const clip = this.clip;
+    // (In the headset view: the page's cut, as the caps are in the model's own place.)
+    const clip = this.xrClip && this.clip ? this.xrClip : this.clip;
     for (const b of this.bodies.values()) {
       if (b.outline) {
         this.capGroup.remove(b.outline);
@@ -1559,19 +1560,31 @@ export class Viewport {
   /** The per-frame work a headset frame needs too (handles kept their size, and so on). */
   xrFrame(): void {
     this.frameHooks.forEach((f) => f());
+    // A section cut follows the model into the room (cuts are in the world's place, the model moved and scaled
+    // there): it cut the room at the page's millimetres, the model shown whole or not at all.
+    if (this.clip && this.xrClip) {
+      this.scene.updateWorldMatrix(true, false);
+      this.clip.copy(this.xrClip).applyMatrix4(this.scene.matrixWorld);
+    }
   }
 
   /** What the headset leaves out (and the page had shown), to put back after. */
   private xrHidden: Object3D[] = [];
+  /** The section cut as the page has it, while the headset view moves it with the model. */
+  private xrClip: Plane | null = null;
 
   /** In the headset only the bodies show (no grid, axes, sketches, planes or highlights); back on the page, as it was. */
   xrMode(on: boolean): void {
     if (on) {
       this.xrHidden = [this.grid.mesh, this.axesGroup, this.imageGroup, this.constructionGroup, this.sketchGroup, this.highlightGroup, this.overlay].filter((o) => o.visible);
       for (const o of this.xrHidden) o.visible = false;
+      this.xrClip = this.clip?.clone() ?? null;
     } else {
       for (const o of this.xrHidden) o.visible = true;
       this.xrHidden = [];
+      // (The cut back where the page has it.)
+      if (this.clip && this.xrClip) this.clip.copy(this.xrClip);
+      this.xrClip = null;
       this.grid.mesh.visible = settings.value.showGrid;
     }
     this.dirty = true;

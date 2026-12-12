@@ -95,6 +95,37 @@ check("Flip again keeps the next offset too", host.section!.offset === -4 && !ho
   v.setPoses(null);
   const h = box();
   check("back where it was modelled, so is its outline", near(h.min.toArray(), [5, -10, -10]) && near(h.max.toArray(), [5, 10, 10]), [h.min.toArray(), h.max.toArray()]);
+
+  // In AR or a headset the page's scene is carried into the room: turned y up, made metres, set on the floor in
+  // front of you. A cut that keeps z up to 10 mm keeps the same part of the model there (it stayed at the page's
+  // millimetres in the room, the model shown whole or not at all), and is back as it was after.
+  const { Scene } = await import("three");
+  const room = new Scene();
+  const holder = new Group();
+  const page = new Scene();
+  room.add(holder);
+  const x: any = Object.create(Viewport.prototype);
+  Object.assign(x, { frameHooks: [], scene: page, grid: { mesh: new Group() }, axesGroup: new Group(), imageGroup: new Group(), constructionGroup: new Group(), sketchGroup: new Group(), highlightGroup: new Group(), overlay: new Group(), dirty: false });
+  x.clip = new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 0, -1), new Vector3(0, 0, 10));
+  const home = x.clip.clone();
+  x.xrMode(true);
+  holder.add(page);
+  page.rotation.set(-Math.PI / 2, 0, 0);
+  holder.scale.setScalar(0.001);
+  holder.position.set(0.3, 0.8, -0.6);
+  holder.rotation.set(0, 0.7, 0);
+  x.xrFrame();
+  // (As the renderer has the room when it draws it.)
+  room.updateMatrixWorld(true);
+  const inRoom = (p: number[]) => new Vector3(...p).applyMatrix4(page.matrixWorld);
+  const kept = [[0, 0, 5], [40, -30, 9], [-12, 7, 0]].every((p) => x.clip.distanceToPoint(inRoom(p)) > 0);
+  const cut = [[0, 0, 15], [40, -30, 11], [-12, 7, 60]].every((p) => x.clip.distanceToPoint(inRoom(p)) < 0);
+  check("in AR the cut keeps below 10 mm of the model and cuts away above it", kept && cut, x.clip);
+  page.removeFromParent();
+  page.rotation.set(0, 0, 0);
+  page.updateMatrixWorld(true);
+  x.xrMode(false);
+  check("…and back on the page the cut is where it was", x.clip.normal.equals(home.normal) && Math.abs(x.clip.constant - home.constant) < 1e-12, x.clip);
 }
 
 console.log(failed ? `${failed} failed` : "all passed");
