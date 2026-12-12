@@ -333,13 +333,7 @@ export class App implements AppContext {
         this.store.remove(id);
       },
       selectImage: (id) => this.togglePick({ kind: "image", id }),
-      rename: async (id, current, isBody) => {
-        const v = await this.ui.dialog("Rename", [{ key: "name", label: "Name", value: current }]);
-        const name = v?.name.trim();
-        if (!name) return;
-        if (isBody) this.store.commit((d) => (d.names = { ...(d.names ?? {}), [id]: name }));
-        else this.store.update(id, { name });
-      },
+      rename: (id, current, isBody) => this.renameItem(id, current, isBody),
       askName: async (title, current) => (await this.ui.dialog(title, [{ key: "name", label: "Name", value: current }]))?.name.trim() || null,
       isolated: () => this.isolatedWithSketches(),
       deselect: () => {
@@ -789,6 +783,17 @@ export class App implements AppContext {
   }
 
   /** Give a variable another name, everywhere it is used. What is wrong with the name, or null: done. */
+  /** Items' Rename: a body's own name, or a step's name in History. */
+  private async renameItem(id: string, current: string, isBody: boolean): Promise<void> {
+    const v = await this.ui.dialog("Rename", [{ key: "name", label: "Name", value: current }]);
+    const name = v?.name.trim();
+    // (OK with the name as it was: nothing changes. A body's automatic name was stored as a name of its own, and it
+    // no longer followed its step's name.)
+    if (!name || name === current.trim()) return;
+    if (isBody) this.store.commit((d) => (d.names = { ...(d.names ?? {}), [id]: name }));
+    else this.store.update(id, { name });
+  }
+
   renameVar(from: string, to: string): string | null {
     // (Tried on a copy: the name is taken everywhere it is used, or not at all.)
     const trial = structuredClone(this.store.doc);

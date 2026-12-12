@@ -452,6 +452,19 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   await h.settle();
   check("Escape with the window itself focused closes it", got === null && !body.children.includes(back), got);
 }
+// Items, Rename: OK with the name left as it was stores no name of the body's own (it stopped following its step's
+// name); a new name is stored.
+{
+  const rename = (App.prototype as any).renameItem;
+  const fake: any = { store: h.store, ui: { dialog: async (_t: string, f: { value: string }[]) => ({ name: f[0].value }) } };
+  const before = JSON.stringify(h.store.doc.names ?? {});
+  await rename.call(fake, "B", "Block", true);
+  check("Rename with the name unchanged: no name of its own stored", JSON.stringify(h.store.doc.names ?? {}) === before, h.store.doc.names);
+  fake.ui.dialog = async () => ({ name: "Lid" });
+  await rename.call(fake, "B", "Block", true);
+  check("a new name is stored", h.store.doc.names?.B === "Lid", h.store.doc.names);
+  h.store.commit((d: any) => (d.names = {}));
+}
 // Ctrl+S with the cursor in a size box saves the project (it went to the browser's Save Page window). Ctrl+F there is
 // left to the browser.
 {
