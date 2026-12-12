@@ -54,6 +54,21 @@ check("Flip after a new offset keeps the offset", host.section!.offset === 12 &&
 item("Offset").onInput!(-4);
 item("Flip").onClick!();
 check("Flip again keeps the next offset too", host.section!.offset === -4 && !host.section!.flipped, host.section);
+// The arrow's drag broken off by a second finger (or the system taking the touch): the cut goes back to where it was.
+{
+  const tl: any = tool;
+  tl.dragging = { from: { x: 0, y: 0 }, o0: -4 };
+  item("Offset").onInput!(9);
+  if (tl.breakOff) tl.breakOff();
+  else tl.up();
+  check("an arrow drag broken off: the cut back at -4", host.section!.offset === -4 && !tl.dragging, host.section!.offset);
+  const s0 = host.section!;
+  tl.turning = { about: "x", from: { x: 0, y: 0 }, s0, per: [1, 0] };
+  host.setSection(turnSection(s0, "x", 0.5));
+  if (tl.breakOff) tl.breakOff();
+  else tl.up();
+  check("a turn broken off: the cut faces the way it did", host.section === s0 && !tl.turning, host.section);
+}
 
 // A body shown moved (an assembly's pose) and cut: its cap and its outline are where it is shown. A 20 mm cube about
 // the origin, shown 100 mm along y, cut at x = 5: the outline is the square x = 5, y 90..110 (it was at y -10..10, in

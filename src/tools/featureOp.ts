@@ -196,6 +196,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     this.update();
     this.app.ui.focusPanel();
     this.steps = [this.snapshot()];
+    this.atPress = this.steps[0];
     this.redos = [];
     window.addEventListener("pointerdown", this.onDown, true);
     window.addEventListener("pointerup", this.onUp, true);
@@ -212,7 +213,25 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
   private held = false;
   private settle = 0;
   private restoring = false;
-  private onDown = (): void => void (this.held = true);
+  private onDown = (e: PointerEvent): void => {
+    this.held = true;
+    // (The first finger, the mouse or the pen: a second finger coming down mid-drag is not where the drag began.)
+    if (e.isPrimary !== false) this.atPress = this.snapshot();
+  };
+  /**
+   * The draft as it was when the press that drags a handle came down (the tool's own opening, for a drag that opened
+   * the tool).
+   */
+  private atPress: string | null = null;
+
+  /**
+   * A second finger came down mid-drag, or the system took the touch: the drag is let go and taken back, the draft as
+   * it was when the press began. (The half-dragged value stayed in the tool, and Done kept it.)
+   */
+  breakOff(): void {
+    (this as { up?(): void }).up?.();
+    if (this.atPress && this.atPress !== this.snapshot()) this.restore(this.atPress);
+  }
   private onUp = (): void => {
     this.held = false;
     // (After the tool's own handlers for this lift have run.)

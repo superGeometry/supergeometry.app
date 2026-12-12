@@ -178,6 +178,51 @@ async function extrudeDrag(d: number, cam: InstanceType<typeof CameraController>
   s.app.setTool(null);
 }
 
+// ---- A drag broken off (a second finger came down to pinch, or the system took the touch): the value goes back to
+// what it was when the press began. (The half-dragged value stayed in the tool, and Done kept it.)
+{
+  const s = appWith([S, extrude("E", S, 12.3, "new")], camera(-90, 0, 300, [10, 10, 10]));
+  await s.build();
+  const t: any = new ExtrudeOp(s.app, (s.store.find<any>("E") as any).source, s.store.find<any>("E"));
+  s.open(t);
+  await s.settle();
+  // (As the view's pointer code does: the tool's break-off if it has one, else a let-go.)
+  const breakOff = (p: any) => (t.breakOff ? t.breakOff() : t.up(p));
+  let h = t.handle.grabPoint();
+  t.onDown?.({ isPrimary: true });
+  t.down(ptr(h[0], h[1]));
+  t.drag(ptr(h[0], h[1] - 30));
+  breakOff(ptr(h[0], h[1] - 30));
+  check("an extrude of 12.3 dragged 30 px up, a second finger comes down: back to 12.3", t.feature.distance === 12.3 && !t.dragging, t.feature.distance);
+  s.drag(t, h, [h[0], h[1] - 30]);
+  check("dragged again and let go: 20", t.feature.distance === 20, t.feature.distance);
+  h = t.handle.grabPoint();
+  t.onDown?.({ isPrimary: true });
+  t.down(ptr(h[0], h[1]));
+  t.drag(ptr(h[0], h[1] - 30));
+  t.onDown?.({ isPrimary: false });
+  t.drag(ptr(h[0], h[1] - 60));
+  breakOff(ptr(h[0], h[1] - 60));
+  check("then dragged on and the second finger's touch taken by the system: back to 20, not the 12.3 of the start", t.feature.distance === 20, t.feature.distance);
+  s.app.setTool(null);
+}
+{
+  const P = { id: "P", name: "Plane 01", type: "plane", plane: XY(0), offset: 7.7 };
+  const s = appWith([P], camera(-90, 0, 300, [0, 0, 0]));
+  await s.build();
+  const t: any = new PlaneOp(s.app, XY(0), undefined, s.store.find<any>("P"));
+  s.open(t);
+  await s.settle();
+  // (Opened by the press itself, as a drag on a picked plane's arrow opens it: no press seen by the tool.)
+  const h = t.handle.grabPoint();
+  t.down(ptr(h[0], h[1]));
+  t.drag(ptr(h[0], h[1] - 40));
+  if (t.breakOff) t.breakOff();
+  else t.up(ptr(h[0], h[1] - 40));
+  check("a plane 7.7 up opened by the drag itself, the drag broken off: 7.7", t.feature.offset === 7.7, t.feature.offset);
+  s.app.setTool(null);
+}
+
 // ---- A hole's dot taken a little off its middle moves by as much as the finger (it jumped to the finger), and let
 // go where it was taken leaves the hole where it was typed (12.3 from an edge came out at 15). Seen from above, 200
 // away: 0.182 mm a pixel, a step of 1.

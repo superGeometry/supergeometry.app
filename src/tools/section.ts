@@ -283,6 +283,15 @@ export class SectionTool implements Tool {
     this.app.ui.setLabel(p.x, p.y, fmtLen(this.app.section!.offset));
   }
 
+  /** A second finger came down mid-drag, or the system took the touch: the cut goes back to where the drag began. */
+  breakOff(): void {
+    if (this.turning) {
+      this.app.setSection(this.turning.s0);
+      this.placeHandle();
+    } else if (this.dragging) this.setOffset(this.dragging.o0);
+    this.up();
+  }
+
   up(): void {
     if (this.turning) {
       this.turning = null;
