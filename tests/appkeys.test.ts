@@ -439,6 +439,26 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Ctrl+Z, Ctrl+Y: the drag under way broken off first", told.join() === "break,break", told);
   app.input = was;
 }
+// Space or Enter with the focus left on a button clicked with the mouse (Undo): the button is not clicked again. One
+// reached with Tab still is.
+{
+  const btn = g.document.createElement("button");
+  btn.tagName = "BUTTON";
+  body.append(btn);
+  const kept = (key: string) => {
+    let stopped = false;
+    press(key, { target: btn, preventDefault: () => (stopped = true) });
+    return stopped;
+  };
+  app.clickedButton = btn;
+  const space = kept(" ");
+  const enter = kept("Enter");
+  check("a button clicked with the mouse: Space and Enter do not click it again", space && enter, { space, enter });
+  press("Tab");
+  const tabbed = [kept(" "), kept("Enter")];
+  check("the same button reached with Tab: Space and Enter click it", !tabbed[0] && !tabbed[1], tabbed);
+  btn.remove();
+}
 // Ctrl+Z in the middle of a drag in a tool that takes the drag back itself (Edit Freeform's points being dragged):
 // only the drag goes. (The tool's own Undo ran after it and took back the edit before the drag as well.)
 {

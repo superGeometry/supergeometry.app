@@ -358,6 +358,9 @@ export class App implements AppContext {
     this.ui.recordButton(false, () => void this.recordTimelapse());
     window.addEventListener("keydown", (e) => e.key === "Escape" && this.timelapse.exit());
     window.addEventListener("keydown", (e) => this.onKey(e));
+    // (The button a press landed on: Space and Enter do not click it again - see onKey. Space clicks on its release.)
+    window.addEventListener("pointerdown", (e) => (this.clickedButton = (e.target as Element | null)?.closest?.("button") ?? null), true);
+    window.addEventListener("keyup", (e) => e.key === " " && this.clickedByPointer(e) && e.preventDefault());
     this.view.canvas.addEventListener("pointermove", (e) => {
       const r = this.view.canvas.getBoundingClientRect();
       this.pointerAt = [e.clientX - r.left, e.clientY - r.top];
@@ -2157,7 +2160,19 @@ export class App implements AppContext {
     ];
   }
 
+  /** The button the last press landed on (null once Tab moves the focus). */
+  private clickedButton: Element | null = null;
+  /** The key went to a button that has the focus because it was clicked or tapped, not reached with Tab. */
+  private clickedByPointer(e: KeyboardEvent): boolean {
+    return !!this.clickedButton && e.target === this.clickedButton && (e.target as HTMLElement).tagName === "BUTTON";
+  }
+
   private onKey(e: KeyboardEvent): void {
+    if (e.key === "Tab") this.clickedButton = null;
+    // Space or Enter with the focus left on a button clicked with the mouse (Undo): not that button again - the key is
+    // the page's, as if nothing had the focus. (A stray Space pressed Undo a second time.) A button reached with Tab
+    // still takes them.
+    if ((e.key === " " || e.key === "Enter") && this.clickedByPointer(e)) e.preventDefault();
     // Typing while holding a drag sets an exact value; Enter applies it and finishes.
     // (Checked first: a panel field may still have focus from before the drag.)
     if (this.input.dragging && this.tool.dragKey?.(e)) {
