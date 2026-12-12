@@ -607,6 +607,28 @@ function appWith(features: any[]) {
   check("a hook made a slot: saved without the arm's sizes; made a hook again first, they were back", back && g.kind === "slot" && g.length === undefined && g.thickness === undefined && !g.exprs?.length && !r.errors.length, { back, g, e: r.errors });
 }
 
+// ---- Snap Fit's Turn 90: from 45 it goes on to 135 (it jumped to 180), from a quarter to the next quarter
+{
+  const r0 = await appWith(block("B", 40, 30, 20)).build();
+  const top = r0.bodies[0].faces.find((f: any) => f.normal[2] > 0.99);
+  const face = { body: "B", center: top.center, normal: top.normal, area: top.area, step: top.step };
+  const turns: number[][] = [];
+  for (const angle of [45, 0, 90, 315, 30]) {
+    const N = { id: "N", name: "Snap 01", type: "snap", face, at: [20, 15, 20], kind: "hook", angle, length: 7, width: 5, thickness: 1.5, overhang: 1.2, hookHeight: 2, clearance: 0.2 };
+    const s = appWith([...block("B", 40, 30, 20), N]);
+    await s.build();
+    const t: any = new SnapOp(s.app, face as any, [20, 15, 20], 12, s.store.find<any>("N"));
+    s.open(t);
+    await s.settle();
+    s.item("Turn 90°").onClick();
+    const once = t.feature.angle;
+    s.item("Turn 90°").onClick();
+    turns.push([angle, once, t.feature.angle]);
+    await s.settle();
+  }
+  check("Snap Fit, Turn 90 twice: 45 to 135 to 225, 0 to 90 to 180, 90 to 180 to 270, 315 to 45 to 135, 30 to 90 to 180", JSON.stringify(turns) === JSON.stringify([[45, 135, 225], [0, 90, 180], [90, 180, 270], [315, 45, 135], [30, 90, 180]]), turns);
+}
+
 // ---- A counterbored hole whose depth is a variable, made for a bigger screw: deepened past the bigger head, it stays
 // that deep at the tick (the variable's depth came back, too shallow for the head)
 {

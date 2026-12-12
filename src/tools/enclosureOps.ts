@@ -134,7 +134,9 @@ export class SnapOp extends PlacedOp<SnapFeature> {
       items.push({ type: "toggle", label: "Through", value: !!f.through, onChange: (v) => ((f.through = v), this.changed(true)) });
     }
     items.push(this.num("Turn", "angle", "angle", { onInput: () => this.changed() }));
-    items.push({ type: "button", label: "Turn 90°", icon: "rotateAxis", onClick: () => ((f.angle = (((Math.round(f.angle / 90) + 1) * 90) % 360)), this.setExpr("angle", null), this.changed(true)) });
+    // (On a diagonal, 45 or 135..., it goes 90 on: from 45 it went to 180.)
+    const turn90 = (a: number) => (Math.abs(a / 45 - Math.round(a / 45)) < 1e-9 ? (Math.round(a / 45) * 45 + 90) % 360 : ((Math.round(a / 90) + 1) * 90) % 360);
+    items.push({ type: "button", label: "Turn 90°", icon: "rotateAxis", onClick: () => ((f.angle = turn90(f.angle)), this.setExpr("angle", null), this.changed(true)) });
     return items;
   }
 
