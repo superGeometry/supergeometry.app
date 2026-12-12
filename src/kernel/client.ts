@@ -159,16 +159,37 @@ export class KernelClient {
   };
 
   private start(): void {
+    // (None can be started: see watchDeath.)
+    if (this.dead) {
+      this.ready = Promise.reject(new Error(KernelClient.DEAD));
+      this.ready.catch(() => {});
+      return;
+    }
     // A fresh worker sends every mesh again.
     this.meshes = new Map();
     this.keyBase = ++KernelClient.engines * 2 ** 32;
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = this.handler;
     this.watchDeath(this.worker);
+    const worker = this.worker;
     this.ready = this.call({ type: "init" }).then((r) => {
       if (r.type === "error") throw new Error(r.message);
+      this.up.add(worker);
+      this.deadStarts = 0;
     });
+    // (Nobody may be waiting for this one: a refusal is not left unhandled.)
+    this.ready.catch(() => {});
   }
+
+  /** Engines that answered that they were ready. */
+  private up = new WeakSet<Worker>();
+  /** Engines in a row that died before they were ready. */
+  private deadStarts = 0;
+  /** No engine can be started (see watchDeath): every call ends at once, with DEAD. */
+  private dead = false;
+  static DEAD = "The geometry engine could not be started";
+  /** Told when no engine can be started (the page must be loaded again). */
+  onDead: (() => void) | null = null;
 
   /**
    * The engine died without an answer (out of memory, a fault outside any step): what waits on it would wait for
@@ -178,6 +199,16 @@ export class KernelClient {
   private watchDeath(worker: Worker): void {
     worker.onerror = (e) => {
       if (worker !== this.worker) return;
+      // Three engines in a row that died before they were ready (the engine's file could not be loaded: offline
+      // with it not kept, or a browser that cannot run it): no more are started. One was started after another
+      // without end, each saying the engine had stopped and was started again.
+      if (!this.up.has(worker) && ++this.deadStarts >= 3) {
+        console.error(`${KernelClient.DEAD}:`, e.message);
+        this.dead = true;
+        this.hardStop();
+        this.onDead?.();
+        return;
+      }
       console.error("The geometry engine stopped:", e.message);
       this.hardStop();
       this.onLost?.();
@@ -240,6 +271,7 @@ export class KernelClient {
     this.worker = s.worker;
     this.worker.onmessage = this.handler;
     this.watchDeath(this.worker);
+    this.up.add(this.worker);
     this.ready = Promise.resolve();
     // It sends meshes it already sent (to us, while warming) as keys only.
     const base = (this.keyBase = ++KernelClient.engines * 2 ** 32);
@@ -332,6 +364,7 @@ export class KernelClient {
   }
 
   private call(msg: Request): Promise<Response> {
+    if (this.dead) return Promise.resolve({ type: "error", message: KernelClient.DEAD } as Response);
     const id = this.nextId++;
     if (this.pending.size === 0) this.onBusy?.(true);
     return new Promise((resolve) => {

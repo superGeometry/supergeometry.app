@@ -289,6 +289,35 @@ const errorOf = (r: any, id: string) => r.errors.find((e: any) => e.featureId ==
   check("an unchanged body keeps its key and mesh on the same engine", again!.bodies[0] === was);
   check("a fresh engine's changed body comes under a key the old shape never had", KeyEngine.made.length === 2 && now.size === 20 && now.key !== was.key, { was: was.key, now: now.key });
 }
+// ---------------------------------------------------------------- the page: an engine that cannot be started
+// Each engine dies before it is ready (its file could not be loaded): a few are tried, then no more, it is said, and
+// what is asked of the engine ends at once. (One was started after another without end, each saying it had stopped.)
+{
+  let made = 0;
+  class DeadEngine {
+    onmessage: unknown = null;
+    onerror: ((e: unknown) => void) | null = null;
+    constructor() {
+      made++;
+      setTimeout(() => this.onerror?.({ message: "could not load" }), 1);
+    }
+    postMessage() {}
+    terminate() {}
+  }
+  (globalThis as any).Worker = DeadEngine;
+  const { KernelClient } = await import("../src/kernel/client");
+  const quiet = console.error;
+  console.error = () => {};
+  const client = new KernelClient();
+  let lost = 0;
+  let dead = 0;
+  client.onLost = () => lost++;
+  client.onDead = () => dead++;
+  await new Promise((done) => setTimeout(done, 300));
+  const r = await Promise.race([client.regenerate(project(), true), new Promise((done) => setTimeout(() => done("waiting"), 200))]);
+  console.error = quiet;
+  check("an engine that never starts: three tried, then said once; a build ends at once with nothing, the page not left working", made === 3 && lost === 2 && dead === 1 && r === null && !client.busy, { made, lost, dead, r, busy: client.busy });
+}
 // ---------------------------------------------------------------- the page: a round with no end, and one slept through
 // An engine that says it began the round and answers when told to (never, for a round with no end). The page gives
 // a round up after BLEND_LIMIT_MS of the time it saw pass - not of the clock's, which runs on while a phone is

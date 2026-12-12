@@ -208,6 +208,7 @@ export class App implements AppContext {
       this.ui.toast("The geometry engine stopped and was started again - the last change may need doing again", "error");
       void this.regenerate();
     };
+    this.kernel.onDead = () => this.ui.toast("The geometry engine could not be started. Check the connection, then reload the page.", "error");
     const cube = new ViewCube(this.view);
     document.getElementById("viewcube-host")!.append(cube.el);
     // The orbit centre button sits at the cube's bottom left (Views at its bottom right).
