@@ -2715,6 +2715,10 @@ const SAME: Record<string, string> = {
   fillHole: "fe-fill",
   freeform: "ff-box",
   "sk-text": "text",
+  // (A body's own Create Drawing and Material, and Joint beside two faces: the pictures of the tools they open.)
+  drawing: "bimDrawings",
+  material: "bimMaterials",
+  joint: "bimAssemblies",
   "fe-turnU": "fe-turn",
   "fe-scaleU": "fe-scale",
   "fe-xyz": "fe-scaleXYZ",
