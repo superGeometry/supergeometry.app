@@ -155,18 +155,24 @@ export class KernelClient {
     this.meshes = new Map();
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = this.handler;
-    // The engine died without an answer (out of memory, a fault outside any step): what waits on it would wait for
-    // ever, and "Working…" with it. Everything waiting ends, and a fresh engine is started.
-    const worker = this.worker;
+    this.watchDeath(this.worker);
+    this.ready = this.call({ type: "init" }).then((r) => {
+      if (r.type === "error") throw new Error(r.message);
+    });
+  }
+
+  /**
+   * The engine died without an answer (out of memory, a fault outside any step): what waits on it would wait for
+   * ever, and "Working…" with it. Everything waiting ends, and a fresh engine is started. (A spare swapped in is
+   * watched the same: it was not, and an engine that died after a swap left the page working for good.)
+   */
+  private watchDeath(worker: Worker): void {
     worker.onerror = (e) => {
       if (worker !== this.worker) return;
       console.error("The geometry engine stopped:", e.message);
       this.hardStop();
       this.onLost?.();
     };
-    this.ready = this.call({ type: "init" }).then((r) => {
-      if (r.type === "error") throw new Error(r.message);
-    });
   }
 
   /** A spare engine, given the last saved project (and the last preview): it's ready to take over. */
@@ -178,6 +184,12 @@ export class KernelClient {
     let n = 0;
     const waiting = new Map<number, (r: Response) => void>();
     worker.onmessage = (e: MessageEvent<Envelope<Response>>) => waiting.get(e.data.id)?.(e.data.msg);
+    // A spare that dies while it gets ready is let go: another is got ready when it is needed. (It stayed the spare,
+    // never ready, and no other was ever started: the engine in use grew on for the rest of the session.)
+    worker.onerror = () => {
+      worker.terminate();
+      if (this.spare === spare) this.spare = null;
+    };
     const ask = (msg: Request) =>
       new Promise<Response>((resolve) => {
         waiting.set(++n, resolve);
@@ -218,6 +230,7 @@ export class KernelClient {
     this.worker.terminate();
     this.worker = s.worker;
     this.worker.onmessage = this.handler;
+    this.watchDeath(this.worker);
     this.ready = Promise.resolve();
     // It sends meshes it already sent (to us, while warming) as keys only.
     this.meshes = new Map(s.bodies.map((b) => [b.key, b]));

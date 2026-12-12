@@ -192,6 +192,45 @@ const errorOf = (r: any, id: string) => r.errors.find((e: any) => e.featureId ==
   await client.regenerate(fs, true);
   await new Promise((done) => setTimeout(done, 50));
   check("...the spare counted from what the project's own build took on it", FakeEngine.made.length === 2 && (client as any).worker === spare, FakeEngine.made.length);
+  // The spare, swapped in, dies in the middle of a build: the build ends and a fresh engine takes over (the page
+  // stayed working for good: nothing watched the swapped-in engine).
+  {
+    const quiet = console.error;
+    console.error = () => {};
+    let lost = 0;
+    client.onLost = () => lost++;
+    spare.gone = true;
+    const building = client.regenerate(fs, true);
+    await new Promise((done) => setTimeout(done, 20));
+    (spare as any).onerror?.({ message: "out of memory" });
+    const r = await Promise.race([building, new Promise((done) => setTimeout(() => done("waiting"), 500))]);
+    await new Promise((done) => setTimeout(done, 50));
+    console.error = quiet;
+    client.onLost = null;
+    check("a swapped-in engine that dies: the build waiting on it ends, a fresh engine is started, the page not left working", r === null && lost === 1 && (client as any).worker === FakeEngine.made[2] && !client.busy, { r, lost, engines: FakeEngine.made.length, busy: client.busy });
+  }
+  // A spare that dies while it gets ready is let go, and another is got ready when needed.
+  {
+    const now = FakeEngine.made[2];
+    now.stackKB = 10;
+    await client.regenerate(fs, true);
+    now.stackKB = 10 + KernelClient.KERNEL_STACK_SPARE_KB + 1;
+    const hold = FakeEngine.prototype.postMessage;
+    // (The spare never answers: it dies before it is ready.)
+    let dying: any = null;
+    FakeEngine.prototype.postMessage = function (this: any, data: any) {
+      if (this !== now) return void (dying = this);
+      return hold.call(this, data);
+    };
+    await client.regenerate(fs, true);
+    await new Promise((done) => setTimeout(done, 20));
+    dying?.onerror?.({ message: "out of memory" });
+    FakeEngine.prototype.postMessage = hold;
+    const before = FakeEngine.made.length;
+    await client.regenerate(fs, true);
+    await new Promise((done) => setTimeout(done, 50));
+    check("a spare that dies while it gets ready: another is got ready and swapped in", !!dying && FakeEngine.made.length === before + 1 && (client as any).worker === FakeEngine.made[before], { engines: FakeEngine.made.length - before });
+  }
 }
 // ---------------------------------------------------------------- the page: a round with no end, and one slept through
 // An engine that says it began the round and answers when told to (never, for a round with no end). The page gives
