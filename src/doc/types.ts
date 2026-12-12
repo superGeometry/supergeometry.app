@@ -1078,6 +1078,8 @@ export interface SavedView {
   azimuth: number;
   elevation: number;
   ortho: boolean;
+  /** Turned about the view direction (Rotate view 90 degrees), radians; none: level. */
+  roll?: number;
 }
 
 /**

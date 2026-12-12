@@ -308,13 +308,16 @@ export class CameraController {
   }
 
   savedView(name: string): SavedView {
-    return { name, target: this.target.toArray() as Vec3, distance: this.distance, azimuth: this.azimuth, elevation: this.elevation, ortho: this.ortho };
+    // (A view rotated 90 degrees keeps its turn: it came back level.)
+    return { name, target: this.target.toArray() as Vec3, distance: this.distance, azimuth: this.azimuth, elevation: this.elevation, ortho: this.ortho, ...(this.roll ? { roll: this.roll } : {}) };
   }
 
   restore(v: SavedView): void {
-    this.flatForNow = false;
-    this.ortho = v.ortho;
-    this.go({ target: new Vector3(...v.target), distance: v.distance, azimuth: v.azimuth, elevation: v.elevation, roll: 0 });
+    // Saved flat: flat until it is turned, as a view of the cube's is. (It stayed flat when turned, and went to
+    // perspective at the next change to the model, turned or not.) Orthographic chosen in Settings stays so.
+    if (v.ortho) this.flatUntilTurned();
+    else this.endFlat();
+    this.go({ target: new Vector3(...v.target), distance: v.distance, azimuth: v.azimuth, elevation: v.elevation, roll: Number.isFinite(v.roll) ? v.roll! : 0 });
   }
 
   /** Where the view is heading now, to come back to with `back` (a view cube double tap undoes its first tap's turn). */
