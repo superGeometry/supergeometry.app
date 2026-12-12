@@ -655,4 +655,26 @@ function appWith(features: any[]) {
   check("Axis through two points, its second point picked first: the first point's slot waits, the next tap fills it and the axis is made", waits[0] && !waits[1] && !!ax && near(ax.origin[0], 10) && near(ax.dir[0] * 10 + ax.dir[1] * 20 + ax.dir[2] * 5, -Math.hypot(10, 20, 5), 1e-6), { waits, ax });
 }
 
+// ---- Move's Copy is one switch, by the gimbal and in the panel, and the next Move starts as it was left. (Switched in
+// the panel, the next Move did not copy; with the switch by the gimbal lit, Move from the line said Copy off.)
+{
+  const { copyMode } = await import("../src/tools/copyToggle");
+  const s = appWith(block("B", 40, 30, 20));
+  await s.build();
+  copyMode.on = false;
+  s.open(new TransformOp(s.app, "move", ["B"]));
+  s.item("Copy").onChange(true);
+  const kept = copyMode.on;
+  s.app.setTool(null);
+  const next: any = new TransformOp(s.app, "move", ["B"]);
+  s.open(next);
+  check("Copy switched on in Move's panel: the switch is on, the next Move starts with Copy on", kept && next.feature.copy === true && s.item("Copy").value === true, { kept, copy: next.feature.copy });
+  s.item("Copy").onChange(false);
+  s.app.setTool(null);
+  const off: any = new TransformOp(s.app, "move", ["B"]);
+  check("then switched off: the next Move moves the body itself", !copyMode.on && !off.feature.copy, { on: copyMode.on, copy: off.feature.copy });
+  const m: any = new TransformOp(s.app, "mirror", ["B"]);
+  check("a Mirror still starts as a copy", m.feature.copy === true);
+}
+
 done();

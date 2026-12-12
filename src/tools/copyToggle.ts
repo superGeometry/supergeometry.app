@@ -39,7 +39,8 @@ export class CopyToggle {
     this.layout();
   }
 
-  private paint(): void {
+  /** Lit as the switch is now (a tool's own Copy changed it). */
+  paint(): void {
     this.btn.classList.toggle("on", copyMode.on);
   }
 

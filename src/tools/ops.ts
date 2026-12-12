@@ -1770,6 +1770,9 @@ export class TransformOp extends FeatureOp<TransformFeature> {
     /** A mirror or a pattern of features (faces of theirs picked): these steps' work is repeated in the body, not the body. */
     steps?: string[],
   ) {
+    // (A new Move starts as the Copy switch by its gimbal was left: the switch was lit and the panel said Copy off,
+    // and the body itself was moved.)
+    if (kind === "move" && !existing && copyMode.on) copy = true;
     const center = pivot ?? bodyCenter(app, bodies);
     const op: TransformFeature["op"] =
       kind === "scale"
@@ -1920,7 +1923,8 @@ export class TransformOp extends FeatureOp<TransformFeature> {
   protected items(): PanelItem[] {
     const o = this.feature.op;
     const up = () => this.update();
-    const copyToggle: PanelItem = { type: "toggle", label: "Copy", value: this.feature.copy, onChange: (v) => ((this.feature.copy = v), this.render(), up()) };
+    // (Move's Copy is the switch by its gimbal too, kept for the next tool: switched here, the switch stayed as it was.)
+    const copyToggle: PanelItem = { type: "toggle", label: "Copy", value: this.feature.copy, onChange: (v) => (this.kind === "move" && ((copyMode.on = v), this.copyToggle?.paint()), (this.feature.copy = v), this.render(), up()) };
     // With Copy on: Link keeps the copy connected to its original (a freeform
     // copy then changes when either is shaped); off, it is a body of its own.
     const link: PanelItem = {
@@ -3716,7 +3720,7 @@ export class PlaneMoveOp extends FeatureOp<PlaneFeature> {
   }
 
   protected items(): PanelItem[] {
-    return [{ type: "toggle", label: "Copy", value: this.copy, onChange: (v) => ((this.copy = copyMode.on = v), this.render(), this.update()) }];
+    return [{ type: "toggle", label: "Copy", value: this.copy, onChange: (v) => ((this.copy = copyMode.on = v), this.copyToggle.paint(), this.render(), this.update()) }];
   }
 
   protected ready(): boolean {
