@@ -1424,7 +1424,9 @@ export class SelectTool implements Tool {
 
   /** Fillet/chamfer every edge of the bodies. */
   private edgesOfBodies(kind: "fillet" | "chamfer", bodies: string[]): void {
-    const refs = bodies.flatMap((body) => (this.app.view.body(body)?.edges ?? []).map((_, edge) => edgeRefOf(this.app, { body, edge })!).filter(Boolean));
+    // (Not a round face's seam: no corner there, and the step said an edge it was built on is gone - a cylinder
+    // picked, Fillet failed.)
+    const refs = bodies.flatMap((body) => (this.app.view.body(body)?.edges ?? []).flatMap((e, edge) => (e.seam ? [] : [edgeRefOf(this.app, { body, edge })!])).filter(Boolean));
     if (!refs.length) return this.app.ui.toast("That body has no edges to round");
     this.app.setTool(new EdgeOp(this.app, kind, refs));
   }

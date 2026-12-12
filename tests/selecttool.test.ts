@@ -340,4 +340,20 @@ function appWith(features: any[]) {
     }
 }
 
+// ---- A body with a round side picked, Fillet or Chamfer on the line: its rims, not the round face's seam. (The seam
+// was taken too, and the step said an edge it was built on is gone.)
+{
+  const s = appWith([...block("B", 40, 30, 20), ...(await import("./kit")).cylinder("C", 5, 10, 60, 0)]);
+  await s.build();
+  for (const kind of ["fillet", "chamfer"]) {
+    s.app.setTool(null);
+    await s.build();
+    s.app.setSelection([{ kind: "body", body: "B" }, { kind: "body", body: "C" }]);
+    s.act(kind).run();
+    await s.settle();
+    const es = s.tool?.feature?.edges ?? [];
+    check(`a block and a cylinder picked, ${kind}: the block's 12 edges and the cylinder's 2 rims, the step made`, es.length === 14 && !s.app.result.errors.length, { n: es.length, errors: s.app.result.errors });
+  }
+}
+
 done();
