@@ -199,6 +199,26 @@ async function tab() {
   await tick(3000);
   check("...and with room again, New project keeps it and opens a new one", t.app.projectId !== id && steps(kv().get(`project:${id}`)) === "mesh,e1" && listed().includes(id), { listed: listed() });
 }
+{
+  // A project that can never fit on the device: New project and Open were refused every time. A way out is offered,
+  // in words that say its newest changes are lost; taken, the new project opens.
+  kv().clear();
+  const t = await tab();
+  idb.quota = 350_000;
+  t.store.add(stl("mesh", 400_000));
+  t.store.add(ext("e1"));
+  await tick(3000);
+  const id = t.app.projectId;
+  let offered: { id: string; label: string }[] = [];
+  let note = "";
+  t.app.ui.ask = async (_t: string, n: string, choices: { id: string; label: string }[]) => ((note = n), (offered = choices), offered.find((c) => /leave/i.test(c.label))?.id ?? "ok");
+  await t.call("newProject");
+  await tick(3000);
+  idb.quota = Infinity;
+  const leave = offered.find((c) => /leave/i.test(c.label));
+  check("a project too big to keep: leaving it anyway is offered, saying its newest changes are lost", !!leave && /lost/.test(leave.label + note) && offered.length === 2, offered);
+  check("...and taken, the new project opens (no word that the old one is kept)", t.app.projectId !== id && !t.store.features.length && !t.log.toasts.some((s) => /is kept/.test(s)), { id: t.app.projectId, toasts: t.log.toasts });
+}
 
 {
   // Two tabs change the list of projects at the same moment: a project deleted in one while another is kept in the

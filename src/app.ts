@@ -2914,7 +2914,7 @@ export class App implements AppContext {
   private async newProject(): Promise<boolean> {
     const was = this.store.features.length ? this.store.doc.name : null;
     if (!(await this.switchProject(emptyDoc(), newProjectId()))) return false;
-    if (was) this.ui.toast(`“${was}” is kept in File → Open`);
+    if (was && !this.leftUnkept) this.ui.toast(`“${was}” is kept in File → Open`);
     // The first minute makes something: a new project opens in a sketch on the floor with Line on, as every new
     // sketch does - tap, tap, back to the start: a shape; Exit pulses, the shape is pulled up.
     if (!this.store.features.length && this.tool === this.selectTool) this.setTool(new SketchTool(this, { plane: { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] }, kind: "line" }));
@@ -2930,6 +2930,8 @@ export class App implements AppContext {
   private projectId: string | null = null;
   /** The open project has an entry in the library (an empty new one doesn't, yet). */
   private projectKept = false;
+  /** The last project left could not be kept and was left anyway (its newest changes lost). */
+  private leftUnkept = false;
 
   /** Startup: the open project is the library's current one (work from before the library is kept now). */
   private async attachLibrary(): Promise<void> {
@@ -2997,9 +2999,19 @@ export class App implements AppContext {
     this.isolate(null);
     // The device's storage full: the open project's newest work could not go into its copy in the library. It was
     // left all the same, the next project's autosave went over that work, and New project said it was kept.
+    // (A way out all the same: a project that can never fit on the device kept New project and Open refused for good.)
+    this.leftUnkept = false;
     if (this.projectId && !(await this.keepInLibrary(JSON.stringify(this.store.doc), true))) {
-      void this.ui.ask("This project could not be kept", "This device's storage is full, so its newest changes could not be kept here. It stays open: save it as a file (File → Save), or delete projects you no longer need in File → Open, then try again.", [{ id: "ok", label: "OK", primary: true }]);
-      return false;
+      const go = await this.ui.ask(
+        "This project could not be kept",
+        "This device's storage is full, so its newest changes could not be kept here. Stay in it and save it as a file (File → Save), or delete projects you no longer need in File → Open, then try again. Or leave it anyway: its newest changes are then lost.",
+        [
+          { id: "stay", label: "Stay in this project", primary: true },
+          { id: "leave", label: "Leave it, losing its newest changes" },
+        ],
+      );
+      if (go !== "leave") return false;
+      this.leftUnkept = true;
     }
     // A project with a mesh in it far over what can be brought in (saved before files were checked on the way
     // in, or made elsewhere): that step is switched off as it opens, and it is said - built, it would run the
