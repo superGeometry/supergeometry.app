@@ -324,11 +324,11 @@ const checks: [string, () => string][] = [
     assert.equal(merged.cage.verts[4][2], 10, "the middle point's height after Connect");
     return `middle point at z = ${merged.cage.verts[4][2]}`;
   }],
-  ["a new box or ring is the size typed, standing on the floor", () => {
+  ["a new box, ring, cylinder or sphere is the size typed, standing on the floor", () => {
     // (The smooth shape lies inside its cage: a box with one face a side typed 40 came out 33.6 wide and 3 above the
     // floor, a ring 40 by 12 came out 34.6 by 10.4.)
     const out: string[] = [];
-    for (const prim of ["box", "torus"] as const)
+    for (const prim of ["box", "torus", "cylinder", "sphere"] as const)
       for (const size of [[40, 40, prim === "torus" ? 12 : 40], [100, 100, 5], [1, 1, 1]] as Vec3[])
         for (const rows of [1, 2, 4]) {
           const b = cageToShape(shapeCage(prim, size, rows)).boundingBox.bounds;

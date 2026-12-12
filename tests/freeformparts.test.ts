@@ -356,7 +356,9 @@ const vBall = volume((await after(ff("B", ball), "B")).body);
   const shell = (faces: { c: Vec3; n: Vec3 }[]) => ({ id: "sh", name: "sh", type: "shell", body: "T", faces: faces.map((x) => ({ body: "T", center: x.c, normal: x.n, area: 0 })), thickness: 2 }) as unknown as Feature;
   const at = (b: Shape3D, ps: Vec3[]) => ps.map((q) => (solidAt(b, q) ? "#" : ".")).join("");
   for (const dx of [100, 25]) {
-    const cage = addCage(box, moved(ball, [dx, 0, 0])).cage;
+    // (The ball half a millimetre up: as tall as the box and its top and bottom level with the box's, the two run
+    // into each other are refused by Shell.)
+    const cage = addCage(box, moved(ball, [dx, 0, 0.5])).cage;
     const pre = (await after(ff("T", cage), "T")).body!;
     const v0 = volume(pre);
     const top = picks(pre, (c, n) => n[2] > 0.9 && Math.abs(c[0]) < 10);
@@ -387,7 +389,7 @@ const vBall = volume((await after(ff("B", ball), "B")).body);
   // A copy in a pattern, shelled: as the freeform itself. (Taken for a plain body, it failed: "Shell didn't work on
   // this shape".)
   {
-    const cage = addCage(box, moved(ball, [25, 0, 0])).cage;
+    const cage = addCage(box, moved(ball, [25, 0, 0.5])).cage;
     const row = { id: "row", name: "row", type: "transform", bodies: ["T"], copy: false, op: { kind: "linear", dir: [0, 1, 0], spacing: 80, count: 2 } } as unknown as Feature;
     const pre = (await after([...ff("T", cage), row], "row:T:0")).body!;
     const top = picks(pre, (c, n) => n[2] > 0.9 && Math.abs(c[0]) < 10);

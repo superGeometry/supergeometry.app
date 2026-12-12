@@ -165,15 +165,9 @@ export function shapeCage(kind: Exclude<CagePrimitive, "plane">, size: Vec3, row
     const d = (size[0] - (a[0] - 3 * across) * t) / across;
     return toSize(d > t ? torusCage(d, t, r) : torusCage(size[0], size[2], r), size);
   }
-  if (kind === "sphere") {
-    const c = sphereCage(size[0]);
-    return { faces: c.faces, verts: c.verts.map((v) => [v[0], (v[1] * size[1]) / size[0], (v[2] * size[2]) / size[0]] as Vec3) };
-  }
-  const c = cylinderCage(size[0], size[2], r);
-  const sy = size[1] / size[0];
-  // (Points that are on a main plane: exactly on it, not a hair off.)
-  const flat = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
-  return { faces: c.faces, verts: c.verts.map(([x, y, z]) => [flat(x), flat(y * sy), z] as Vec3) };
+  // (A sphere 40 across came out 40.16, a cylinder 40 across 39.0: sized by their smooth shape too.)
+  if (kind === "sphere") return toSize(sphereCage(size[0]), size);
+  return toSize(cylinderCage(size[0], size[2], r), size);
 }
 
 /** How wide, deep and tall a cage's smooth shape is, and where its lowest point and its middle are. */

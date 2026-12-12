@@ -113,7 +113,9 @@ const faceWith = (c: Cage, test: (n: [number, number, number], m: [number, numbe
   const P = sw.cage.faces[sw.face].map((v) => sw.cage.verts[v]);
   const end = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / 4);
   const R = 150 / (Math.PI / 3);
-  const want = [79.8 + R * Math.sin(Math.PI / 3), 0, 75 + R * (1 - Math.cos(Math.PI / 3))];
+  // (From the middle of the face swept: 79.8 out before a new cylinder was sized by its smooth shape.)
+  const x0 = cy.faces[f].reduce((a, v) => a + cy.verts[v][0], 0) / 4;
+  const want = [x0 + R * Math.sin(Math.PI / 3), 0, 75 + R * (1 - Math.cos(Math.PI / 3))];
   const near = Math.hypot(end[0] - want[0], end[1] - want[1], end[2] - want[2]) < 1;
   check("sweep: 6 steps along a 60° arc, 150 long - the end face lands where the arc ends", !!sw && sw.cage.faces.length === c0 + 6 * 4 && near, `end at ${end.map((x) => x.toFixed(1))}, want ${want.map((x) => x.toFixed(1))}`);
   const r = solidOk(sw.cage);
