@@ -618,6 +618,8 @@ export class Viewport {
     if (!this.poses && !moved?.size) return;
     this.poses = moved?.size ? moved : null;
     this.applyPoses();
+    // (A section's caps and outlines go with the bodies: they stayed where the bodies were modelled.)
+    if (this.clip) this.placeCaps();
     this.requestRender();
   }
 
@@ -888,15 +890,21 @@ export class Viewport {
       const g = b.mesh.geometry;
       if (!g.boundingSphere) g.computeBoundingSphere();
       const sph = g.boundingSphere!;
-      b.cap.position.copy(clip.projectPoint(sph.center, new Vector3()));
+      // A body shown moved (an assembly's pose) is cut where it is shown: its cap and outline go there too. They
+      // stayed where it was modelled, the cut face hollow and its outline drawn in the air.
+      const pm = this.poses?.get(b.data.id);
+      const pose = pm ? new Matrix4().fromArray(pm) : null;
+      b.cap.position.copy(clip.projectPoint(pose ? sph.center.clone().applyMatrix4(pose) : sph.center, new Vector3()));
       b.cap.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), clip.normal);
       b.cap.scale.setScalar(sph.radius * 2.2 + 1);
       b.cap.updateMatrixWorld();
       // The outline: where the cut crosses each triangle.
       const pos = g.getAttribute("position").array as ArrayLike<number>;
       const idx = g.getIndex()!.array as ArrayLike<number>;
-      const n = clip.normal;
-      const k = clip.constant;
+      // (Moved: the cut found in the body's own place, the outline then drawn through its move.)
+      const local = pose ? clip.clone().applyMatrix4(pose.clone().invert()) : clip;
+      const n = local.normal;
+      const k = local.constant;
       const dist = (i: number) => n.x * pos[3 * i] + n.y * pos[3 * i + 1] + n.z * pos[3 * i + 2] + k;
       const seg: number[] = [];
       for (let t = 0; t < idx.length; t += 3) {
@@ -921,6 +929,10 @@ export class Viewport {
       this.outlineMat ??= this.lineMaterial(COLORS.edge, 3, true);
       const line = new LineSegments2(lg, this.outlineMat);
       line.renderOrder = 1000;
+      if (pose) {
+        line.matrixAutoUpdate = false;
+        line.matrix.copy(pose);
+      }
       line.visible = !this.hiddenIds.has(b.data.id);
       this.capGroup.add(line);
       b.outline = line;

@@ -55,5 +55,32 @@ item("Offset").onInput!(-4);
 item("Flip").onClick!();
 check("Flip again keeps the next offset too", host.section!.offset === -4 && !host.section!.flipped, host.section);
 
+// A body shown moved (an assembly's pose) and cut: its cap and its outline are where it is shown. A 20 mm cube about
+// the origin, shown 100 mm along y, cut at x = 5: the outline is the square x = 5, y 90..110 (it was at y -10..10, in
+// the air where the cube was modelled, and the cap there left the cut face hollow).
+{
+  const stub: any = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : stub), apply: () => stub, construct: () => stub, set: () => true });
+  for (const k of ["document", "window", "localStorage", "navigator", "matchMedia", "requestAnimationFrame", "HTMLElement", "getComputedStyle", "self", "location"]) if (!(k in globalThis)) (globalThis as any)[k] = stub;
+  const { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Plane, Vector3 } = await import("three");
+  const { Viewport } = await import("../src/view/viewport");
+  const pos = new BoxGeometry(20, 20, 20).toNonIndexed().getAttribute("position").array as Float32Array;
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3));
+  g.setIndex([...Array(pos.length / 3).keys()]);
+  g.computeBoundingSphere();
+  const body = { data: { id: "b1" }, mesh: new Mesh(g), cap: new Mesh(), capStencil: [new Mesh(g)], outline: null as any, edges: new Mesh(), hidden: new Mesh() };
+  const v: any = Object.create(Viewport.prototype);
+  Object.assign(v, { bodies: new Map([["b1", body]]), capGroup: new Group(), hiddenIds: new Set(), outlineMat: {}, poses: null, dirty: false, requestRender() {} });
+  v.clip = new Plane().setFromNormalAndCoplanarPoint(new Vector3(-1, 0, 0), new Vector3(5, 0, 0));
+  v.setPoses(new Map([["b1", new Matrix4().makeTranslation(0, 100, 0).toArray()]]));
+  const box = () => (body.outline ? (body.outline.updateMatrixWorld(true), new Box3().expandByObject(body.outline)) : new Box3());
+  const b = box();
+  check("a moved body's cut outline is where it is shown", near(b.min.toArray(), [5, 90, -10]) && near(b.max.toArray(), [5, 110, 10]), [b.min.toArray(), b.max.toArray()]);
+  check("its cap is there too", near(body.cap.position.toArray(), [5, 100, 0]), body.cap.position.toArray());
+  v.setPoses(null);
+  const h = box();
+  check("back where it was modelled, so is its outline", near(h.min.toArray(), [5, -10, -10]) && near(h.max.toArray(), [5, 10, 10]), [h.min.toArray(), h.max.toArray()]);
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);
