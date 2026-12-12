@@ -673,6 +673,18 @@ export function migrate(raw: unknown): ProjectDoc {
   // it said Body draw for 3D Sketch then.)
   out.features = out.features.filter((f) => !["bodyDraw", "raise"].includes((f as { type: string }).type));
   for (const f of out.features) if (f.type === "sketch" && Array.isArray(f.log)) for (const e of f.log) if (e?.op === "Body draw") e.op = "3D Sketch";
+  // A sketch's plane written with directions not one long (a file made by hand or by a script): made so. (Its normal
+  // [0, 0, 2] - or [1, 1, 0] for a plane at 45 degrees - stretched the sketch and made every extrude of it that many
+  // times longer than its distance.)
+  const unit = (v: unknown) => {
+    const l = Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number") ? Math.hypot(...(v as number[])) : 0;
+    return l > 0 && Math.abs(l - 1) > 1e-9 ? (v as number[]).map((x) => x / l) : v;
+  };
+  for (const f of out.features) {
+    if (f.type !== "sketch" || !f.plane || typeof f.plane !== "object") continue;
+    const [xDir, normal] = [unit(f.plane.xDir), unit(f.plane.normal)];
+    if (xDir !== f.plane.xDir || normal !== f.plane.normal) f.plane = { ...f.plane, xDir, normal } as typeof f.plane;
+  }
   return out;
 }
 
