@@ -357,7 +357,8 @@ check("the project as saved has every distance a number", !JSON.stringify(store.
 }
 
 // ---- Drags broken off: a system cancel, Escape and Ctrl+Z in the middle of a note's drag take the drag back (the
-// note stayed where the drag broke off; after Ctrl+Z the release put back what was undone).
+// note stayed where the drag broke off; after Ctrl+Z the release put back what was undone). A finger's tap with a
+// tool on is the tool's when it lifts: the first finger of a pinch put a dimension on.
 {
   const note = (text: string, at: [number, number]) => {
     tool("Note");
@@ -408,6 +409,24 @@ check("the project as saved has every distance a number", !JSON.stringify(store.
     ev("pointerup", 330, 80, { ann: B()!.id, id });
     await settle(3);
     check("a whole drag still moves the note", Math.abs(B()!.x - 330) < 1e-6, B());
+  }
+  {
+    tool("Note");
+    const touch = (type: string, x: number, y: number, id: number) => paper().fire(type, { pointerId: id, button: 0, clientX: x, clientY: y, pointerType: "touch", target: target() });
+    const boxes = () => tree(sheet).filter((x: any) => x.classList.contains("bim-note-input")).length;
+    touch("pointerdown", 200, 150, 91);
+    touch("pointerdown", 260, 150, 92);
+    touch("pointermove", 240, 150, 92);
+    touch("pointerup", 240, 150, 92);
+    touch("pointerup", 200, 150, 91);
+    await settle(2);
+    check("a pinch with the Note tool on: no note box opened where the first finger came down", boxes() === 0, boxes());
+    touch("pointerdown", 200, 150, 93);
+    touch("pointerup", 200, 150, 93);
+    await settle(2);
+    check("  a finger's tap with the tool on still opens the note box", boxes() === 1, boxes());
+    tree(sheet).find((x: any) => x.classList.contains("bim-note-input"))?.fire("keydown", { key: "Escape" });
+    await settle(2);
   }
 }
 done();

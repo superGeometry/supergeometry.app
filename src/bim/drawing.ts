@@ -522,6 +522,8 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   const fingers = new Map<number, [number, number]>();
   let pinch: { d: number; mid: [number, number] } | null = null;
   let pan: { id: number; x: number; y: number; moved: boolean; deselect: boolean } | null = null;
+  /** A finger's tap with a tool on, waiting for the finger to lift (a second finger down makes it a pinch, no tap). */
+  let fingerTap: { id: number; q: P2; e: PointerEvent; at: [number, number] } | null = null;
   /** The drag taken back: what it held stays where it was. */
   const dropDrag = () => {
     drag = null;
@@ -549,6 +551,7 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
       // A second finger: no dragging of what the first one held; the two zoom and move the sheet.
       if (drag) dropDrag();
       pan = null;
+      fingerTap = null;
       const [a, b] = pair();
       pinch = { d: Math.hypot(b[0] - a[0], b[1] - a[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
       cancelAnimationFrame(glide);
@@ -574,6 +577,9 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
       // Off the paper (the grey round it): nothing to pick, no note out there.
       const [W, H] = sheetSize(opts());
       if (q[0] < 0 || q[1] < 0 || q[0] > W || q[1] > H) return;
+      // (A finger's tap is the tool's when it lifts: the first finger of a pinch put a pick or a dimension where it
+      // came down.)
+      if (e.pointerType === "touch") return void (fingerTap = { id: e.pointerId, q, e, at: local(e) });
       return void useTool(q, e);
     }
     const t = e.target as Element;
@@ -609,6 +615,8 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   });
   paper.addEventListener("pointermove", (e) => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, local(e));
+    // (A finger slid away from where it came down: no tap.)
+    if (fingerTap && e.pointerId === fingerTap.id && Math.hypot(local(e)[0] - fingerTap.at[0], local(e)[1] - fingerTap.at[1]) >= 10) fingerTap = null;
     // A mouse or pen over the sheet with a tool on: what a tap would take lights up.
     if (tool && !pan && !pinch && e.pointerType !== "touch") {
       hoverClient = { clientX: e.clientX, clientY: e.clientY };
@@ -712,6 +720,12 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   });
   const endDrag = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
+    if (fingerTap && e.pointerId === fingerTap.id) {
+      const t = fingerTap;
+      fingerTap = null;
+      if (tool && e.type !== "pointercancel") useTool(t.q, t.e);
+      return;
+    }
     if (pinch) {
       // The pinch is over once a finger lifts (the other doesn't start a drag).
       if (fingers.size < 2) pinch = null;
