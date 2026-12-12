@@ -120,6 +120,15 @@ check("a key pressed by its edge and slid 12 px off: nothing typed", input.value
   box.selectionStart = box.selectionEnd = 2;
   press("0");
   check("the caret moved by the keyboard's arrows into the middle: the pad's key goes there", box.value === "530124", box.value);
+  // The sign flipped with the caret in the middle: the caret stays there (it went to the end, and the next key with it).
+  box.value = "12.5";
+  box.selectionStart = box.selectionEnd = 1;
+  press("−");
+  press("7");
+  check("− with the caret after the 1 of 12.5, then 7: -172.5", box.value === "-172.5", box.value);
+  press("−");
+  press("4");
+  check("− again (the sign off), then 4: 1742.5", box.value === "1742.5", box.value);
   g.document.activeElement = null;
 }
 

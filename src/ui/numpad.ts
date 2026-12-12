@@ -381,6 +381,7 @@ class Numpad {
     // still flips the sign.)
     if (this.minusFirst && (k === "." || /^\d$/.test(k))) [v, s, e] = ["-", 1, 1];
     this.minusFirst = this.fresh && k === "−" && !this.fx;
+    const wasFresh = this.fresh;
     if (k !== "↵") {
       this.fresh = false;
       typedInto(t);
@@ -398,9 +399,13 @@ class Numpad {
     } else if (k === "−" && this.fx) {
       put("-");
     } else if (k === "−") {
-      // Flip the sign of the whole value.
-      v = v.startsWith("-") ? v.slice(1) : `-${v}`;
-      s = e = v.length;
+      // Flip the sign of the whole value. (A caret put in the number stays where it was in it: it went to the end, and
+      // the next key went there.)
+      const neg = v.startsWith("-");
+      v = neg ? v.slice(1) : `-${v}`;
+      const d = neg ? -1 : 1;
+      if (wasFresh) s = e = v.length;
+      else [s, e] = [Math.max(0, s + d), Math.max(0, e + d)];
     } else if (k === "↵") {
       // Only now does the value count: the box hears it, then Enter.
       t.dispatchEvent(new Event("input", { bubbles: true }));
