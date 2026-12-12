@@ -3105,7 +3105,9 @@ function show(d: { demo: Demo; ms: number }, name: string, place: (w: number, h:
     }
   };
   const step1 = () => {
-    if (!alive()) return hide();
+    // (The video guide switched off meanwhile - in More: what is up goes. It stayed, and came back over the model as
+    // soon as the More list was closed.)
+    if (!alive() || !settings.value.showHints) return hide();
     // (A button's picture brought up by a tap, with no tool in use: played through once, then gone - there is no
     // work on the model to press and send it away, and it stood there for good.)
     if (once && !toolOn && performance.now() - t0 > clock.total) return hide();
