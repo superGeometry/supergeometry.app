@@ -509,11 +509,13 @@ export class App implements AppContext {
         d.textContent = text;
         check.append(d);
       };
-      if (!bodies.length) line("Nothing to print yet: there is no solid body.", false);
+      // (Every body hidden: said so. It said there was no body at all.)
+      if (!bodies.length) line(health.length ? "Nothing to print: every body is hidden." : "Nothing to print yet: there is no solid body.", false);
       else if (!bad.length) line(bodies.length === 1 ? "Ready to print: the body is closed and solid." : `Ready to print: all ${bodies.length} bodies are closed and solid.`, true);
       for (const h of bad) {
         const why = [h.openEdges ? "it is not closed (open edges)" : "", h.thin ? "it has hair-thin faces" : "", h.pinched ? "parts of it only touch along an edge" : "", h.solids > 1 ? `it is ${h.solids} separate pieces` : "", !h.valid ? "its shape has a fault" : ""].filter(Boolean);
-        line(`${h.name}: ${why.join(", ") || "it may not print as it is"}. Modify, Fix, Repair Body may mend it.`, false);
+        // (By the name it has in Items: a body renamed there was called by its step's name.)
+        line(`${this.store.doc.names?.[h.id] ?? h.name}: ${why.join(", ") || "it may not print as it is"}. Modify, Fix, Repair Body may mend it.`, false);
       }
       if (bodies.length) {
         const lo = [Infinity, Infinity, Infinity];

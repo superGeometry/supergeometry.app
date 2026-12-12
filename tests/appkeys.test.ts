@@ -302,6 +302,26 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   press("Escape");
   check("Escape again lets go of the pick", app.selection.length === 0);
 }
+// Print / Share's check names a body as Items does, and says when every body is hidden.
+{
+  const was = app.kernel.health;
+  const sick = { id: "B", name: "Extrude 1", healthy: false, valid: true, openEdges: 4, thin: false, pinched: false, solids: 1, box: [[0, 0, 0], [10, 10, 10]] };
+  app.kernel.health = async () => [sick];
+  h.store.doc.names = { B: "Lid" };
+  await app.printShare();
+  const lines = () => (body.querySelector(".print-check")?.children ?? []).map((c: any) => c.text());
+  const said = lines()[0] ?? "";
+  check("Print / Share: a body renamed Lid in Items is called Lid", said.startsWith("Lid: it is not closed"), said);
+  press("Escape");
+  h.store.doc.hidden = ["B"];
+  await app.printShare();
+  const hid = lines().join("|");
+  check("Print / Share with every body hidden says so", hid === "Nothing to print: every body is hidden.", hid);
+  press("Escape");
+  h.store.doc.hidden = [];
+  h.store.doc.names = {};
+  app.kernel.health = was;
+}
 // A window of fields whose text was tapped beside its boxes (the focus on the page): Backspace deleted the picked body.
 {
   pickB();
