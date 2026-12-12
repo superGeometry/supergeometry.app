@@ -17,6 +17,37 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-12",
+    fixed: [
+      "Fingers: lifting one of three fingers no longer freezes the view, and a drag cut short by the phone itself, or by a second finger in a sketch or in Edit Freeform, no longer places or keeps anything.",
+      "A pen draws even when your hand touched the screen first.",
+      "Number pad: a key you slide off before lifting no longer types, and a key tapped near its edge with a rolling thumb does.",
+      "Undo pressed in the middle of a sketch drag stays undone.",
+      "The mouse wheel zooms in Firefox as much as in other browsers, and highlights from the mouse go away when you touch the screen.",
+      "Turn rings follow your finger round in a tilted view, also when seen almost edge on, and scale arrows grow the part as far as you pull from any side.",
+      "Pressing a handle and letting go, or dragging it back to where it started, keeps the value you typed.",
+      "A hole, boss or snap's dot moves by as much as your finger, without jumping.",
+      "Pushing a face shows round total thicknesses, and a scale handle stores exactly the factor its box shows.",
+      "Undo inside a tool also takes back what you picked: in Split, Revolve, Sweep, Loft, Move, Pattern, Wrap, Offset Edge and the plane and axis tools.",
+      "Tapping a face again in Shell, Thicken or Lip takes out that face, an edge tapped again for a sweep path is left out, and a plane tapped again in Split's More planes comes out.",
+      "Hole, Boss, Snap Fit and Thread start on the face you picked last.",
+      "A tick with a size of 0, or Enter in a value box that cannot be read, says why and keeps the tool open.",
+      "Connect refuses the same face as From and To at the tick.",
+      "Sweep: body edges tapped in any order as a path are all followed.",
+      "A thread too deep for a thin wall says so instead of cutting through it.",
+      "Sketch: curves turned with Rotate or Move stay where they were turned to, and Mirror flips a shape across one of its own sides when you tap that side.",
+      "A sketch pattern's typed count is held to 500 copies, with a message.",
+      "Freeform: new boxes and rings come out exactly the size typed, standing on the floor, and a new Ring keeps its hole whatever sizes are typed.",
+      "Freeform: a second tap on a picked point, edge or face lets it go, Escape while a new shape is put in place leaves it ready to shape, and Ctrl+A picks every point again.",
+      "A pinned measurement whose face or edge is gone says so and stays pinned.",
+      "Keys pressed while Print / Share, the Technical Sheet or another window is open no longer act on the model behind it, and Ctrl+S still saves the project.",
+      "Escape with Help open, or while choosing the orbit centre, closes only that.",
+      "Keys typed on a drop-down list stay with the list, and text and sizes typed in a sketch are no longer taken for a shortcut you set yourself.",
+      "Extrude, Fillet and other tools that ask for a pick start properly from the command search inside a sketch or tool.",
+      "Drawings: Undo and Redo redraw the views when they change the model, F, 0, minus and plus can be typed into notes and fields again, and keys pressed in a drawing no longer act on the model behind it.",
+    ],
+  },
+  {
     date: "2026-12-11",
     fixed: [
       "Sweep: a square or other flat-sided profile swept round a closed path makes its ring.",
