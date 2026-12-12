@@ -342,6 +342,12 @@ async function tab() {
   answer({ bodies: [{ id: "a" }] });
   await building;
   check("a build of the project left, finished after another was opened: not shown in it, nor taken for its build", shown.length === 0 && t.app.builtOnce === false, { shown: shown.length, builtOnce: t.app.builtOnce });
+  // The same for a tool's try of the project left (its tool closed as the other opened).
+  t.app.preview = (App.prototype as any).preview;
+  const trying = t.app.preview([]);
+  await t.call("switchProject", { format: "super", version: 2, name: "Third", units: "mm", features: [], variables: [], pins: [], hidden: [], names: {} }, "third");
+  answer({ bodies: [{ id: "a" }] });
+  check("...and a tool's try of it: not shown either", (await trying) === null && shown.length === 0, shown.length);
 }
 
 {

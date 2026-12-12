@@ -966,7 +966,10 @@ export class App implements AppContext {
   private afterStop: Feature[] | null = null;
 
   async preview(features: Feature[]): Promise<RegenResult | null> {
+    const opened = this.opened;
     const r = await this.kernel.regenerate(features);
+    // (A tool's try of the project left, answered after another was opened: not shown over that one.)
+    if (this.opened !== opened) return null;
     if (r) this.apply(r, features);
     return r;
   }
