@@ -110,6 +110,7 @@ export class SketchMoveOp extends FeatureOp<SketchFeature> {
 
   protected done(): void {
     if (!this.ready()) return this.app.setTool(null);
+    if (this.heldByError()) return;
     const plane = this.plane();
     if (this.copy) {
       const f = { ...this.feature, plane };

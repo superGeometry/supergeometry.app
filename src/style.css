@@ -7319,6 +7319,12 @@ body.sentence-ui #panel:not(:has(.text-input)) {
 .sn-end-btn.sn-done:hover {
   background: #5a9dff;
 }
+/* Off: the step shows an error (a tap says why). */
+.sn-end-btn.sn-done.off,
+.sn-end-btn.sn-done.off:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.4);
+}
 .sn-end-btn.sn-all.on {
   background: var(--accent-soft);
   color: #cfe2ff;

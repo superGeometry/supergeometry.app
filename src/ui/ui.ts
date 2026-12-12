@@ -152,6 +152,8 @@ export interface ValuePanel {
   fields?: ValueField[];
   items?: PanelItem[];
   onDone?(): void;
+  /** Why Done cannot finish the step now (it shows an error): the tick is off and says so. Null: it can. */
+  doneOff?(): string | null;
   onCancel?(): void;
   /** Extra buttons shown in the panel (e.g. Delete). */
   actions?: ToolItem[];
@@ -1201,14 +1203,19 @@ export class UI {
   onPanel: (() => void) | null = null;
 
   /** What the tool's window holds now: its parts in order, Done and Cancel, its own actions. */
-  panelContent(): { title: string; beta?: boolean; items: PanelItem[]; actions: ToolItem[]; done?: () => void; cancel?: () => void } | null {
+  panelContent(): { title: string; beta?: boolean; items: PanelItem[]; actions: ToolItem[]; done?: () => void; doneOff?: string | null; cancel?: () => void } | null {
     const spec = this.panelSpec;
     if (!spec) return null;
     const items: PanelItem[] = [
       ...(spec.fields ?? []).map((f): PanelItem => ({ type: "number", label: f.label, value: f.value, kind: f.kind ?? (f.integer ? "int" : f.unit ? "length" : "number"), min: f.min, onInput: f.onInput })),
       ...(spec.items ?? []),
     ];
-    return { title: spec.title, beta: spec.beta, items, actions: spec.actions ?? [], done: spec.onDone, cancel: spec.onCancel };
+    return { title: spec.title, beta: spec.beta, items, actions: spec.actions ?? [], done: spec.onDone, doneOff: spec.doneOff?.() ?? null, cancel: spec.onCancel };
+  }
+
+  /** Whether the tool's Done can finish its step changed (see `doneOff`): the tick is drawn again. */
+  doneChanged(): void {
+    this.onPanel?.();
   }
 
   /**

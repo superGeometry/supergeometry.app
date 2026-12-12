@@ -754,4 +754,37 @@ function appWith(features: any[]) {
   }
 }
 
+// ---- A step that shows an error is not put in by the tick or Enter: the tick is off and says why, Enter says why and
+// the tool stays open. The error gone (a size typed and the tick tapped before the preview came back): it is put in.
+{
+  const s = appWith(block("B", 40, 30, 20));
+  const B = (await s.build()).bodies[0];
+  const e = B.edges.find((x: any) => Math.abs(x.mid[2] - 20) < 1e-6 && Math.abs(x.dir[0]) > 0.99 && x.mid[1] < 1);
+  const t: any = new EdgeOp(s.app, "fillet", [{ body: "B", mid: e.mid, dir: e.dir, length: e.length, type: e.type }]);
+  s.open(t);
+  await s.settle();
+  s.item("Radius").onInput(200);
+  await s.settle();
+  const err = t.error;
+  const off = s.log.panel.doneOff?.() ?? null;
+  s.log.toasts.length = 0;
+  t.key({ key: "Enter" });
+  await s.settle();
+  const fillets = () => s.store.doc.features.filter((x: any) => x.type === "fillet").length;
+  check("a 200 mm round on a 40 x 30 x 20 block: the tick is off with the error", !!err && off === err, { err, off });
+  const { Sentence } = await import("../src/ui/sentence");
+  const line: any = Object.create(Sentence.prototype);
+  line.host = { ui: {} };
+  const built = line.tool([], { title: "Fillet", items: [], actions: [], done: s.log.panel.onDone, doneOff: off }, "model");
+  check("the bottom line's tick carries why it is off", built.done?.off === err, built.done);
+  check("Enter: nothing put in, the error said, the tool open", fillets() === 0 && s.log.toasts.includes(err) && !t.finished, s.log.toasts);
+  s.tick();
+  await s.settle();
+  check("the tick tapped all the same: nothing put in", fillets() === 0 && !t.finished);
+  s.item("Radius").onInput(2);
+  s.tick();
+  await s.settle();
+  check("2 typed and the tick tapped at once: the round is put in", fillets() === 1 && s.store.doc.features.some((x: any) => x.type === "fillet" && x.radius === 2), s.store.doc.features.at(-1));
+}
+
 done();

@@ -495,6 +495,30 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
       this.app.ui.toast(err);
       return;
     }
+    this.error = null;
+    this.done();
+  }
+
+  /**
+   * The step shows an error: Done, the tick and Enter do not put it in. The draft as it is now is built once more
+   * first - the error may be of a preview already overtaken (a value just typed): built, the step is finished after
+   * all; not, the error is said and the tool stays open. (A step that could not be built was put in, error and all.)
+   */
+  protected heldByError(): boolean {
+    if (!this.error) return false;
+    void this.recheck();
+    return true;
+  }
+  private rechecking = false;
+  private async recheck(): Promise<void> {
+    if (this.rechecking) return;
+    this.rechecking = true;
+    const r = await this.app.preview(this.featuresWith());
+    this.rechecking = false;
+    if (this.gone || this.finished) return;
+    const err = r ? (r.errors.find((e) => e.featureId === this.feature.id)?.message ?? null) : this.error;
+    if (err !== this.error) ((this.error = err), this.setHint(), this.app.ui.doneChanged?.());
+    if (err) return void this.app.ui.toast(err);
     this.done();
   }
 
@@ -530,6 +554,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
       items: [...slotItems, ...this.items()],
       actions: this.actions(),
       onDone: () => this.done(),
+      doneOff: () => (this.ready() ? this.error : null),
       onCancel: () => this.cancel(),
     });
     this.showSlotHighlights();
@@ -603,7 +628,9 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
     }
     this.app.preview(list!).then((r) => {
       shown(r);
+      const had = this.error;
       this.error = r?.errors.find((e) => e.featureId === this.feature.id)?.message ?? null;
+      if (this.error !== had) this.app.ui.doneChanged?.();
       const s = this.startValue;
       if (this.error && s && !this.existing && s.left > 0 && this.asked === mine && Math.abs(Number(getPath(this.feature as Feature, s.path))) === s.value) {
         const sign = Number(getPath(this.feature as Feature, s.path)) < 0 ? -1 : 1;
@@ -743,6 +770,7 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
       this.app.ui.toast("Finish picking first: " + missing.label);
       return;
     }
+    if (this.heldByError()) return;
     this.finished = true;
     if (this.existing) {
       // What the tool took off the step goes from the saved step too (a pattern's Link switched off, a hole's screw

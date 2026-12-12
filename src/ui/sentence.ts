@@ -144,7 +144,8 @@ interface Built {
   words: Word[];
   /** Everything there is for this pick, by what it is for (the sheet over the line). */
   groups: { cap: string; words: Word[] }[];
-  done?: { label: string; run: () => void; pulse?: boolean };
+  /** `off`: why it cannot finish now (the step shows an error) - the tick is drawn off, and a tap says why. */
+  done?: { label: string; run: () => void; pulse?: boolean; off?: string | null };
   cancel?: { label: string; run: () => void };
   /** A sketch's way out (its own tick: the sentence there is the whole drawing). */
   exit?: { label: string; run: () => void; pulse?: boolean };
@@ -697,7 +698,7 @@ export class Sentence {
       // (Its own name is said once.)
       words: words.filter((w) => !(w.label === title && w.on && !w.kids)),
       groups: [],
-      done: panel?.done ? { label: "Done", run: panel.done } : undefined,
+      done: panel?.done ? { label: "Done", run: panel.done, off: panel.doneOff } : undefined,
       // (A way out named Done beside the tick would be the tick twice.)
       cancel: cancel && !(panel?.done && name === "Done") ? { label: name, run: cancel } : undefined,
       about: `tool:${title}`,
@@ -839,8 +840,13 @@ export class Sentence {
     } else if (extra.length) this.end.append(more());
     if (b.cancel) this.end.append(this.endButton("close", b.cancel.label, () => (buzz(), b.cancel!.run())));
     if (b.done) {
-      const ok = this.endButton("check", b.done.label, () => this.finish(b.done!.run));
+      // (Off, the step showing an error: a tap is the tool's Done all the same - it says why and stays open, or
+      // finishes if the error was of a preview already overtaken.)
+      const off = b.done.off;
+      const ok = this.endButton("check", off ? `${b.done.label} is off: ${off}` : b.done.label, () => (off ? b.done!.run() : this.finish(b.done!.run)));
       ok.classList.add("sn-done");
+      ok.classList.toggle("off", !!off);
+      if (off) ok.setAttribute("aria-disabled", "true");
       this.end.append(ok);
     }
     if (b.exit) {

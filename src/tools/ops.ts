@@ -1859,6 +1859,7 @@ export class TransformOp extends FeatureOp<TransformFeature> {
     const f = this.feature;
     const copied = f.copy && this.ready() && !this.existing && (this.kind === "move" || this.kind === "rotate" || this.kind === "translate" || this.kind === "mirror" || this.kind === "scale");
     if (!copied) return super.done();
+    if (this.heldByError()) return;
     if (f.link) f.link = true;
     else delete f.link;
     // Unlinked copies of freeforms: freeforms of their own (editing one leaves the other alone).
@@ -3796,6 +3797,7 @@ export class PlaneMoveOp extends FeatureOp<PlaneFeature> {
 
   protected done(): void {
     if (!this.ready()) return this.app.setTool(null);
+    if (this.heldByError()) return;
     const f = this.copy ? this.copied() : this.feature;
     if (this.copy) this.app.store.add(f);
     else this.app.store.update(f.id, f);
