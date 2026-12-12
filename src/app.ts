@@ -2808,8 +2808,9 @@ export class App implements AppContext {
    */
   private undo(): void {
     // (A drag still going - Undo tapped with another finger, or Ctrl+Z with the button held: it is broken off first.
-    // Its let-go put back what the undo had just taken away.)
-    this.input.breakDrag();
+    // Its let-go put back what the undo had just taken away.) A tool that takes the drag back itself: that is the
+    // undo, all of it. (Edit Freeform took back the drag and then the edit before it as well.)
+    if (this.input.breakDrag()) return this.updateUndo();
     if (this.tool.undo) {
       if (!this.tool.undo()) this.ui.toast("Nothing to undo in this edit yet (Cancel leaves it unchanged)");
       return this.updateUndo();

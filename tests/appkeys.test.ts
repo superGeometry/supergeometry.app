@@ -439,4 +439,22 @@ const pickB = () => h.pick([{ kind: "body", body: "B" }]);
   check("Ctrl+Z, Ctrl+Y: the drag under way broken off first", told.join() === "break,break", told);
   app.input = was;
 }
+// Ctrl+Z in the middle of a drag in a tool that takes the drag back itself (Edit Freeform's points being dragged):
+// only the drag goes. (The tool's own Undo ran after it and took back the edit before the drag as well.)
+{
+  const was = app.input;
+  const undone: string[] = [];
+  const t = { id: "stand-in", enter() {}, exit() {}, undo: () => (undone.push("edit"), true), breakOff() {} };
+  h.app.setTool(t);
+  app.input = { dragging: true, breakDrag: () => (undone.push("drag"), true) };
+  press("z", { ctrlKey: true });
+  await h.settle();
+  check("Ctrl+Z mid-drag: the drag taken back, not the edit before it", undone.join() === "drag", undone);
+  app.input = { dragging: false, breakDrag: () => false };
+  press("z", { ctrlKey: true });
+  await h.settle();
+  check("Ctrl+Z after it: the edit before", undone.join() === "drag,edit", undone);
+  app.input = was;
+  h.app.setTool(null);
+}
 done();
