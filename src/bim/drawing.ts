@@ -1589,6 +1589,12 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
       return s.trim() && Number.isFinite(v) ? Math.abs(v) * k : undefined;
     };
     const t = kind.value as NonNullable<DimText["tol"]>["kind"] | "none";
+    // A tolerance typed that is not a number ("1e999", "abc"): said, and nothing changed, as the Distance box does. (It
+    // was dropped without a word, the dimension saved with no tolerance.)
+    if (t !== "none") {
+      const bad = ([["Upper", up], ["Lower", down]] as const).find(([, box]) => box.value.trim() && num(box.value) === undefined);
+      if (bad) return app.ui.toast(`${bad[0]} tolerance: "${bad[1].value.trim()}" is not a size - type a number such as 0.1. Nothing was changed.`);
+    }
     const next: DrawingDim = { ...d, prefix: pre.value || undefined, suffix: post.value || undefined, tol: t === "none" ? undefined : { kind: t, up: num(up.value), down: num(down.value) } };
     for (const key of ["prefix", "suffix", "tol"] as const) if (next[key] === undefined) delete next[key];
     set(withDim(opts(), next));

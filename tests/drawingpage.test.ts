@@ -271,6 +271,28 @@ for (const [typed, want] of [["12", 12], ["0", null], ["-5", null], ["1e999", nu
 }
 check("the project as saved has every distance a number", !JSON.stringify(store.doc).includes(":null"));
 
+// ---- A dimension's tolerance typed as "1e999": said, and nothing changed (it was dropped without a word, the
+// dimension saved with no tolerance).
+{
+  const tolerance = async (upper: string) => {
+    button(sheet, "Text and tolerance").click();
+    await settle(2);
+    const back = dialogOpen();
+    const field = (label: string) => tree(back).find((x: any) => x.classList?.contains("dialog-field") && x.text().startsWith(label));
+    const control = (label: string) => field(label).children.find((c: any) => typeof c === "object" && !c.classList?.contains("field-label"));
+    control("Tolerance").value = "sym";
+    control("Upper").value = upper;
+    const told = toasts.length;
+    answer(true);
+    await settle(3);
+    return { tol: opts().dims.find((d: any) => d.id === d0.id)!.tol, said: toasts.slice(told) };
+  };
+  const huge = await tolerance("1e999");
+  check('tolerance typed "1e999": refused with words, no tolerance made', !huge.tol && huge.said.length === 1 && /not a size/.test(huge.said[0]), huge);
+  const fine = await tolerance("0,1");
+  check('tolerance typed "0,1": ± 0.1', fine.tol?.kind === "sym" && Math.abs((fine.tol?.up ?? 0) - 0.1) < 1e-9 && !fine.said.length, fine);
+}
+
 // ---- Ctrl+Z inside the drawing undoes a modelling step too: the views are drawn again from the model as it is now
 // (they stayed as they were, showing what had been undone, until the drawing was opened again).
 {
