@@ -123,6 +123,9 @@ export class AssemblyTool implements Tool {
 
   key(e: KeyboardEvent): boolean {
     if (e.key !== "Escape") return false;
+    // A part being dragged: it goes back to where the drag began, and that is all. (Assemblies was left with the
+    // part kept where the pointer had it, half moved, as the project's pose.)
+    if (this.dragging) return (this.breakOff(), true);
     if (this.mode === "list") this.leave();
     else this.toList();
     return true;

@@ -37,7 +37,10 @@ function appWith(joints: Joint[]) {
   const body = (id: string) => ({ id, name: id, key: 1, positions: new Float32Array([0, 0, 0, 10, 10, 10]), normals: new Float32Array(6), indices: new Uint32Array([]), faces: [], faceGroups: [] });
   const bodies = [body("base"), body("door")];
   const app: any = {
-    view: { body: (id: string) => bodies.find((b) => b.id === id), bodyList: bodies, isHidden: () => false, setPoses: (p: any) => (shown = p), overlay: { add() {}, remove() {} }, requestRender() {} },
+    view: { body: (id: string) => bodies.find((b) => b.id === id), bodyList: bodies, isHidden: () => false, setPoses: (p: any) => (shown = p), overlay: { add() {}, remove() {} }, requestRender() {},
+      // (Seen from above, down Z: a pointer at x, y is over the point x, y. The door's face is under it, at 10, 0.)
+      facesAt: () => [{ kind: "face", body: "door", face: 0, point: [10, 0, 0] }],
+      pointerRay: (x: number, y: number) => ({ o: [x, y, 100], d: [0, 0, -1] }) },
     store: {
       doc,
       commit(f: (d: any) => void) {
@@ -106,6 +109,23 @@ function appWith(joints: Joint[]) {
   const gone = !doc.joints && !doc.pose;
   app.store.undo();
   check("a turned joint deleted: one undo step, and Undo brings the joint back at 45", made === 1 && gone && doc.joints?.length === 1 && doc.pose?.values?.h === 45, { made, joints: doc.joints, pose: doc.pose });
+}
+
+// ---- Escape in the middle of a drag: the part goes back to where the drag began, Assemblies stays open
+{
+  const { app, doc, tool } = appWith([{ id: "h", name: "Joint 1", type: "hinge", a: "base", b: "door", origin: [0, 0, 0], axis: [0, 0, 1], min: 0, max: 90 }]);
+  tool.setValue(doc.joints[0], 30);
+  tool.save();
+  let left = false;
+  app.setTool = () => (left = true);
+  const P = (x: number, y: number) => ({ x, y, type: "mouse" });
+  const took = tool.dragStart(P(10, 0));
+  tool.drag(P(0, 10));
+  const mid = tool.values.h;
+  tool.key({ key: "Escape" });
+  tool.drag(P(-10, 0));
+  tool.up();
+  check("Escape mid-drag: the hinge back at 30, kept so, the tool still open (it left with the half-dragged 90 kept)", took && mid === 90 && tool.values.h === 30 && doc.pose?.values?.h === 30 && !left, { mid, values: tool.values, pose: doc.pose, left });
 }
 
 console.log(failed ? `${failed} FAILED` : "all passed");
