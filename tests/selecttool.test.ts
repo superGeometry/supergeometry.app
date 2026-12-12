@@ -314,4 +314,30 @@ function appWith(features: any[]) {
   check("a square ring face with no step's name, its hole made wider: still the face picked", samePickIn(ring(5), ring(6), { kind: "face", face: 0 }) === 0);
 }
 
+// ---- A face picked, Fillet or Chamfer on the line: the edges round that face only. (A second boss's top at the same
+// height, on the same plane, was rounded with it.)
+{
+  const kit = await import("./kit");
+  const b2 = sketch("b2", XY(10), [rect("r1", 5, 5, 15, 15), rect("r2", 25, 5, 35, 15)]);
+  const h = sketch("h", XY(10), [circle("hc", 20, 25, 2)]);
+  const s = appWith([...block("B", 40, 30, 10), b2, kit.extrude("J", b2, 10, "join", { target: "B" }), h, kit.extrude("H", h, -10, "cut"), ...kit.cylinder("C", 5, 10, 60, 0)]);
+  await s.build();
+  const face = (b: string, t: (f: any) => boolean) => s.view.body(b).faces.findIndex(t);
+  for (const [what, body, which, n] of [
+    ["one of two bosses' tops", "B", (f: any) => f.normal[2] > 0.99 && Math.abs(f.center[2] - 20) < 1e-6 && f.center[0] < 20, 4],
+    ["the block's top round them, a hole in it", "B", (f: any) => f.normal[2] > 0.99 && Math.abs(f.center[2] - 10) < 1e-6, 13],
+    ["a cylinder's round side", "C", (f: any) => !!f.round, 2],
+  ] as const)
+    for (const kind of ["fillet", "chamfer"]) {
+      s.app.setTool(null);
+      await s.build();
+      const f = face(body, which);
+      s.app.setSelection([{ kind: "face", body, face: f }]);
+      s.act(kind).run();
+      await s.settle();
+      const es = s.tool?.feature?.edges ?? [];
+      check(`${what} picked, ${kind}: its ${n} edges`, f >= 0 && es.length === n, es.map((e: any) => e.mid));
+    }
+}
+
 done();

@@ -39,7 +39,7 @@ import { openDrawing } from "../bim/drawing";
 import { EdgeAnglePlaneOp } from "./planeOps";
 import { ImprintOp, ProjectSketchOp, WrapOp } from "./wrapOps";
 import { materialOf } from "../bim/materials";
-import { bodiesOf, edgeRefOf, faceRefOf, hitToSel, oppositeFace, sameSel, sourceFrame, sourcesOf, viewMenu, type AppContext, type Sel, type Tool } from "./tool";
+import { bodiesOf, edgeRefOf, edgesOfFace, faceRefOf, hitToSel, oppositeFace, sameSel, sourceFrame, sourcesOf, viewMenu, type AppContext, type Sel, type Tool } from "./tool";
 
 /** How faded an opacity is, as the Fade list names it ("40%"). */
 const seeThrough = (opacity: number) => `${Math.round((1 - opacity) * 100)}%`;
@@ -1409,7 +1409,10 @@ export class SelectTool implements Tool {
           ? Math.abs((p[0] - f.center[0]) * f.normal[0] + (p[1] - f.center[1]) * f.normal[1] + (p[2] - f.center[2]) * f.normal[2]) < 1e-5
           : !!ax && Math.abs(len(cross(sub(p, ax.origin), ax.dir)) - r) < Math.max(1e-4, r * 1e-4);
       if (!f.plane && !ax) continue;
+      // (Only the face's own edges: a second boss's top at the same height, on that plane too, was rounded with it.)
+      const own = new Set(edgesOfFace(this.app, s.body, s.face));
       b.edges.forEach((e, i) => {
+        if (own.size && !own.has(i)) return;
         // A round face's seam (a straight line along it) is no edge to round.
         if (ax && e.type === "LINE") return;
         if ([e.start, e.end, e.mid].every(onFace)) refs.push(edgeRefOf(this.app, { body: s.body, edge: i })!);
