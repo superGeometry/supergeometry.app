@@ -6,7 +6,7 @@ import type { ImageFeature, PlaneDef, ProjectDoc, SketchEntity, SketchFeature } 
 import { GROUND } from "../geom";
 import { uid } from "../sketch/edit";
 import type { AppContext } from "../tools/tool";
-import { bareExpr, evaluate, fmtLen, RESERVED, setVariables, withUnitOf } from "../units";
+import { bareExpr, evaluate, fmtLen, loopOf, RESERVED, setVariables, withUnitOf } from "../units";
 import { namesIn } from "../doc/varAnchors";
 import { nameProblem, renameVariable } from "../doc/renameVariable";
 import { DIALOG_ACTION } from "../ui/dialogAction";
@@ -381,6 +381,10 @@ export async function editVariables(app: AppContext): Promise<void> {
         setVariables(list);
         // (Said as it is: another variable still uses the one being deleted.)
         const lost = list.filter((x) => !next.some((y) => y.name === x.name)).find((x) => new RegExp(`(^|[^A-Za-z0-9_])${x.name}($|[^A-Za-z0-9_])`).test(bad.expr));
+        // (A variable that uses itself through others: which ones, round the loop. It was "isn't a valid value".)
+        // (The loop itself, even where the first value that cannot be read only uses one of its variables.)
+        const loop = lost ? null : (next.map((x) => loopOf(x.name, next)).find((l) => l) ?? null);
+        if (loop) return app.ui.toast(`${loop[0]} uses itself: ${loop.join(" uses ")}. ${loop.length === 2 ? "Change its formula" : `Change one of ${loop.length > 3 ? "them" : "the two"}`} so it no longer goes round`, "error");
         return app.ui.toast(lost ? `${bad.name} uses ${lost.name} (${bad.name} = ${bad.expr}): change ${bad.name} first` : `"${bad.expr}" isn't a valid value for ${bad.name}`, "error");
       }
       // Deleted while steps still use it: they keep the sizes they have now, as

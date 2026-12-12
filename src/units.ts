@@ -82,6 +82,26 @@ export function evaluate(text: string, kind: "length" | "number" | "angle" = "le
   }
 }
 
+/**
+ * A variable that uses itself through others (with these variables): the names round the loop, from it back to it
+ * ("a", "b", "a"). Null: it uses itself through none.
+ */
+export function loopOf(name: string, vars: Variable[]): string[] | null {
+  const uses = (expr: string) => vars.filter((v) => new RegExp(`(^|[^A-Za-z0-9_])${v.name}($|[^A-Za-z0-9_])`).test(expr)).map((v) => v.name);
+  const seen = new Set<string>();
+  const walk = (at: string, path: string[]): string[] | null => {
+    for (const next of uses(vars.find((v) => v.name === at)?.expr ?? "")) {
+      if (next === name) return [...path, next];
+      if (seen.has(next)) continue;
+      seen.add(next);
+      const found = walk(next, [...path, next]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(name, [name]);
+}
+
 /** A variable's formula can be read: as a length, or as an angle ("30 deg" is no length). */
 export function isValue(text: string): boolean {
   return evaluate(text) !== null || evaluate(text, "angle") !== null;

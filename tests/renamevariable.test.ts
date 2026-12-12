@@ -70,5 +70,17 @@ check("its own name in other capitals is allowed", nameProblem(doc, "count", "Co
     await editVariables(app as never);
     check(`${units} project: the Variables window, OK with nothing changed: nothing changes, no undo step`, JSON.stringify(store.doc) === before && !store.canUndo, store.doc.variables);
   }
+  // A variable made to use itself through another (w = d / 2, with d = w*2): the message names the loop. (It said
+  // "w*2" isn't a valid value for d.) Nothing changes.
+  {
+    const store = new DocStore();
+    store.openDoc({ ...store.doc, variables: [{ name: "c", expr: "w + 1mm" }, { name: "w", expr: "10mm" }, { name: "d", expr: "w*2" }] });
+    const before = JSON.stringify(store.doc);
+    const said: string[] = [];
+    let asked = 0;
+    const app = { store, ui: { dialog: async () => (asked++ ? null : { c: "w + 1", w: "d / 2", d: "w*2" }), toast: (t: string) => said.push(t) } };
+    await editVariables(app as never);
+    check("w = d / 2 with d = w*2: said that w uses itself, through d", said.length === 1 && /w uses itself/.test(said[0]) && /w uses d uses w/.test(said[0]) && JSON.stringify(store.doc) === before, said);
+  }
 }
 done();
