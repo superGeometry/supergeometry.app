@@ -153,8 +153,8 @@ export class FreeformTool implements Tool {
   /** The last tap that picked a face (tap there again: the face behind it). */
   private lastFaceTap: { x: number; y: number; t: number; f: number } | null = null;
   /** Cage changes made in this edit, for Undo/Redo. */
-  private past: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick }[] = [];
-  private future: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick }[] = [];
+  private past: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick; syms?: Mirror[] }[] = [];
+  private future: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick; syms?: Mirror[] }[] = [];
   /** What this edit has done so far, for History (as a sketch's steps): Move face, Turn 2 faces, Add detail… */
   private log: FreeformLog = [];
 
@@ -1082,10 +1082,11 @@ export class FreeformTool implements Tool {
           },
         });
       items.push(
-        { type: "number", label: "Thickness", value: this.thickness, kind: "length", min: 0, onInput: (v) => ((this.thickness = Math.max(0, v)), this.note("Thickness", false), this.drawThick(), this.panelHint()) },
+        { type: "number", label: "Thickness", value: this.thickness, kind: "length", min: 0, onInput: (v) => (this.rememberSetting("Thickness"), (this.thickness = Math.max(0, v)), this.note("Thickness", false), this.drawThick(), this.panelHint()) },
         // (Named for what it sets - Direction, small over the way chosen: "Up" alone on the line didn't say what went
         // up, and the name alone didn't say which way.)
         { type: "choice", label: "Direction", options: [{ id: "up", label: "Up" }, { id: "down", label: "Down" }, { id: "both", label: "Symmetric" }], value: this.thickSide, onChange: (v) => {
+            this.rememberSetting("Direction");
             this.thickSide = v as typeof this.thickSide;
             // A side picked with no thickness yet makes it solid (2 thick), not nothing.
             if (!(this.thickness > 0)) this.thickness = 2;
@@ -1099,6 +1100,7 @@ export class FreeformTool implements Tool {
           label: "Round edge",
           value: this.thickRound,
           onChange: (on: boolean) => {
+            this.rememberSetting("Round edge");
             this.thickRound = on;
             this.note(on ? "Round edge" : "Square edge", false);
             this.drawThick();
@@ -1221,6 +1223,7 @@ export class FreeformTool implements Tool {
         id: "round",
         label: this.thickRound ? "Round edge ✓" : "Round edge",
         run: () => {
+          this.rememberSetting("Round edge");
           this.thickRound = !this.thickRound;
           this.note(this.thickRound ? "Round edge" : "Square edge", false);
           this.drawThick();
@@ -2663,6 +2666,7 @@ export class FreeformTool implements Tool {
       this.app.ui.toast("At that angle to the mirror there the images would repeat without end - pick a plane square to it (or at 45 or 60 degrees)", "error");
       return false;
     }
+    this.rememberSetting("Symmetry");
     this.syms = all;
     this.symCache = null;
     this.note("Symmetry", false);
@@ -2824,6 +2828,7 @@ export class FreeformTool implements Tool {
 
   /** Symmetry off: every plane gone. */
   private symOff(): void {
+    if (this.syms.length) this.rememberSetting("Symmetry off");
     this.syms = [];
     this.symCache = null;
     this.drawSymPlane();
@@ -3143,11 +3148,23 @@ export class FreeformTool implements Tool {
   private remember(): void {
     this.live = null;
     this.symCache = null;
-    this.past.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow() });
+    this.past.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow(), syms: this.syms.slice() });
     if (this.past.length > 100) this.past.shift();
     this.future = [];
     this.app.refreshUndo();
   }
+  /**
+   * Keep things as they are before a setting changes (Thickness, Direction, Round edge, a mirror): Undo goes back to
+   * it. A new shape's size boxes stay. A value typed on in the same box is the same step.
+   */
+  private rememberSetting(what: string): void {
+    if (this.settingStep?.what === what && this.settingStep.at === this.past.length) return;
+    const live = this.live;
+    this.remember();
+    this.live = live;
+    this.settingStep = what === "Thickness" ? { what, at: this.past.length } : null;
+  }
+  private settingStep: { what: string; at: number } | null = null;
   private thickNow(): Thick {
     return { thickness: this.thickness, thickSide: this.thickSide, thickRound: this.thickRound };
   }
@@ -3161,7 +3178,7 @@ export class FreeformTool implements Tool {
     const prev = !this.dragging && this.past.pop();
     if (!prev) return false;
     this.live = null;
-    this.future.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow() });
+    this.future.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow(), syms: this.syms.slice() });
     this.restore(prev);
     return true;
   }
@@ -3169,18 +3186,24 @@ export class FreeformTool implements Tool {
     const next = !this.dragging && this.future.pop();
     if (!next) return false;
     this.live = null;
-    this.past.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow() });
+    this.past.push({ cage: structuredClone(this.cage), picks: structuredClone(this.picks), follows: this.follows.slice(), log: structuredClone(this.log), placing: this.placing, taken: this.taken.slice(), thick: this.thickNow(), syms: this.syms.slice() });
     this.restore(next);
     return true;
   }
-  private restore(st: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick }): void {
+  private restore(st: { cage: Cage; picks: Pick[]; follows?: Follow[]; log?: FreeformLog; placing?: boolean; taken?: string[]; thick?: Thick; syms?: Mirror[] }): void {
     this.cage = st.cage;
     if (st.taken && st.taken.join() !== this.taken.join()) {
       this.taken = st.taken;
       this.hideTaken();
-      // (A shape taken in brings its thickness to one that had none: taken out again, that goes too. It stayed, and
-      // Done gave the surface a thickness it never had.)
-      if (st.thick) ({ thickness: this.thickness, thickSide: this.thickSide, thickRound: this.thickRound } = st.thick);
+    }
+    // (A shape taken in brings its thickness to one that had none: taken out again, that goes too. It stayed, and
+    // Done gave the surface a thickness it never had. The thickness, its way and its edge, and the mirrors, are as they
+    // were too: they were not taken back by Undo.)
+    if (st.thick) ({ thickness: this.thickness, thickSide: this.thickSide, thickRound: this.thickRound } = st.thick);
+    if (st.syms) {
+      this.syms = st.syms.slice();
+      this.symCache = null;
+      this.drawSymPlane();
     }
     this.picks = st.picks;
     // (Whether a piece was still being put in place then. Undo straight after Add left that on with nothing to

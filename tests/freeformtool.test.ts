@@ -241,6 +241,36 @@ function pullArrow(A: App, i: number, px: number) {
   }
 }
 
+// ------------------------------------------------------------------ Thickness, Direction, Round edge and Symmetry in Undo
+
+{
+  // A surface: its Thickness typed (3, then 4: one step), Direction Down, Round edge off, a mirror across its middle.
+  // Undo takes them back one by one, Redo brings them again.
+  const { planeCage } = await import("../src/freeform/cage");
+  const A = makeApp([{ id: "F1", name: "F1", type: "freeform", cage: planeCage([30, 30], 2, [-30, 0, 0]), surface: true }], [0.2, -0.3, 1]);
+  await A.build();
+  A.open(new FreeformTool(A.app, { feature: A.store.find("F1") as any }));
+  const t: any = A.tool;
+  const item = (label: string) => A.items().find((i) => i.label === label);
+  const state = () => J([t.thickness, t.thickSide, t.thickRound, t.syms.length]);
+  const states = [state()];
+  item("Thickness").onInput(3);
+  item("Thickness").onInput(4);
+  states.push(state());
+  item("Direction").onChange("down");
+  states.push(state());
+  item("Round edge").onChange(false);
+  states.push(state());
+  t.setSymmetry([-30, 0, 0], [1, 0, 0]);
+  states.push(state());
+  const undone: string[] = [];
+  for (let k = 0; k < 4; k++) undone.push((t.undo(), state()));
+  const redone: string[] = [];
+  for (let k = 0; k < 4; k++) redone.push((t.redo(), state()));
+  const want = [states[3], states[2], states[1], states[0]];
+  check("Edit Freeform: Thickness (typed twice), Direction, Round edge and a mirror, each one Undo step, Redo brings them back", J(undone) === J(want) && J(redone) === J(states.slice(1)) && states[4] === J([4, "down", false, 1]), { states, undone, redone });
+}
+
 // ------------------------------------------------------------------ taking in a shape with a thickness, then Undo
 
 {
