@@ -241,6 +241,22 @@ const camLog = () => {
   fire("pointerup", { pointerId: 1, pointerType: "touch", clientX: 180, clientY: 100, timeStamp: 100 });
   check("a drag broken off from outside: told once, the rest of the touch ignored", log.join() === "down,drag,breakOff" && !r.dragging, log.join(", "));
 }
+// A handle pressed but not moved yet, then Ctrl+Z: the press is ended, and the undo goes on to the step before. (It
+// only ended the press: the undo was spent on a drag that had changed nothing.) Moved, the drag is the undo.
+{
+  router();
+  const r = new InputRouter(view);
+  const log: string[] = [];
+  r.handler = { down: () => (log.push("down"), true), drag: () => log.push("drag"), up: () => log.push("up"), breakOff: () => log.push("breakOff") };
+  fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, timeStamp: 0 });
+  const still = r.breakDrag();
+  fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, timeStamp: 100 });
+  fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, timeStamp: 200 });
+  fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: 130, clientY: 100, timeStamp: 250 });
+  const moved = r.breakDrag();
+  fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 130, clientY: 100, timeStamp: 300 });
+  check("pressed and held still: broken off, the undo goes on; moved: the drag is the undo", !still && moved && log.join() === "down,breakOff,down,drag,breakOff", `${still} ${moved} ${log.join(", ")}`);
+}
 
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

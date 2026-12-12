@@ -103,6 +103,8 @@ export class InputRouter {
   get dragging(): boolean {
     return this.mode === "captured";
   }
+  /** The tool holding the drag has been told of a move since the press. */
+  private moved = false;
 
   /** The drag was finished from the keyboard: ignore the rest until release. */
   endDrag(): void {
@@ -111,12 +113,13 @@ export class InputRouter {
 
   /**
    * Something else is done meanwhile (Undo tapped with another finger): the drag a tool holds is broken off. True when
-   * the tool took the drag back (it has a break-off of its own), false when it was let go or there was none.
+   * the tool took the drag back (it has a break-off of its own), false when it was let go or there was none, or it
+   * had not moved yet. (A handle pressed and held still, then Ctrl+Z: the press was ended and nothing undone.)
    */
   breakDrag(): boolean {
     if (this.mode !== "captured") return false;
     const t = [...this.pointers.values()][0];
-    const back = !!this.handler.breakOff;
+    const back = !!this.handler.breakOff && this.moved;
     if (this.handler.breakOff) this.handler.breakOff();
     else if (t) this.handler.up?.(this.tp(t));
     this.mode = "ended";
@@ -236,6 +239,7 @@ export class InputRouter {
     this.modifiers = e.ctrlKey || e.metaKey || e.shiftKey;
     if (this.handler.down?.(this.tp(t))) {
       this.mode = "captured";
+      this.moved = false;
       return;
     }
     this.mode = "pending";
@@ -314,6 +318,7 @@ export class InputRouter {
         if (Math.hypot(x - t.x0, y - t.y0) < TAP_SLOP[t.type]) return;
         if (this.handler.dragStart?.({ ...this.tp(t), x: t.x0, y: t.y0 })) {
           this.mode = "captured";
+          this.moved = true;
           this.handler.drag?.(this.tp(t));
           return;
         }
@@ -340,6 +345,7 @@ export class InputRouter {
         return;
       }
       case "captured":
+        this.moved = true;
         this.handler.drag?.(this.tp(t));
         return;
       case "orbit":
