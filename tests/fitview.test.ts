@@ -81,4 +81,20 @@ for (const ortho of [false, true]) {
   // (Orthographic draws what is behind the camera too: there only how close counts.)
   check(`a vertical line from the top${ortho ? " ortho" : ""}: ${ortho ? "framed close" : "the camera above its top end"}`, (ortho ? c.distance > 1e-4 : c.camera.position.z > 40) && c.distance < 30, `${c.camera.position.z} ${c.distance}`);
 }
+// A 4 km model fitted (past the 5 km the view zooms out to), then zoomed out a notch: it jumped in to 5 km. A speck
+// of 0.002 mm fitted (nearer than the 0.005 mm the view zooms in to), then zoomed in a notch: it jumped out.
+{
+  const c = new CameraController(1);
+  c.animate = false;
+  c.fit(new Box3(new Vector3(0, 0, 0), new Vector3(4e6, 4e6, 4e6)), false);
+  const d = c.distance;
+  c.zoom(1.1);
+  check("a huge model fitted, a zoom out does not come in", d > 5e6 && c.distance >= d, `${d} -> ${c.distance}`);
+  c.zoom(0.9);
+  check("...and a zoom in comes in", c.distance < d, `${c.distance}`);
+  c.fit(new Box3(new Vector3(0, 0, 0), new Vector3(0.002, 0.002, 0.002)), false);
+  const e = c.distance;
+  c.zoom(0.9);
+  check("a speck fitted, a zoom in does not go out", e < 0.005 && c.distance <= e, `${e} -> ${c.distance}`);
+}
 process.exit(failed ? 1 : 0);

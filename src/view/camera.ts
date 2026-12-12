@@ -102,8 +102,9 @@ export class CameraController {
   /** factor < 1 zooms in. `toward` keeps that world point under the pointer. */
   zoom(factor: number, toward?: Vector3): void {
     this.animation = null;
-    // 0.001 mm … 1 000 000 mm scenes.
-    const newDist = MathUtils.clamp(this.distance * factor, 0.005, 5e6);
+    // 0.001 mm … 1 000 000 mm scenes. (A view fitted to a model bigger or smaller than that zooms on from there: a
+    // zoom out from a 4 km site plan jumped in to 5 km away, a zoom in on a speck jumped out.)
+    const newDist = MathUtils.clamp(this.distance * factor, Math.min(0.005, this.distance), Math.max(5e6, this.distance));
     // A point far off (the ground at the horizon, a bad hit) would fling the
     // target away: zoom straight in instead.
     if (toward && (!Number.isFinite(toward.x + toward.y + toward.z) || toward.distanceTo(this.target) > this.distance * 20)) toward = undefined;
