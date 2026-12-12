@@ -214,10 +214,17 @@ export abstract class FeatureOp<F extends Feature> implements Tool {
   private settle = 0;
   private restoring = false;
   private onDown = (e: PointerEvent): void => {
+    // (The first finger, the mouse or the pen: a second finger coming down mid-drag is not where the drag began. Nor
+    // is a finger while the pen or the mouse is held - one tapping Undo: it is the first touch all the same, and the
+    // drag was taken back only to where it was then.)
+    if (e.isPrimary !== false && !(this.held && e.pointerType !== this.pressType)) {
+      this.atPress = this.snapshot();
+      this.pressType = e.pointerType;
+    }
     this.held = true;
-    // (The first finger, the mouse or the pen: a second finger coming down mid-drag is not where the drag began.)
-    if (e.isPrimary !== false) this.atPress = this.snapshot();
   };
+  /** The kind of pointer whose press `atPress` was taken at. */
+  private pressType = "";
   /**
    * The draft as it was when the press that drags a handle came down (the tool's own opening, for a drag that opened
    * the tool).

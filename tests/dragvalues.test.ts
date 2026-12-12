@@ -204,6 +204,18 @@ async function extrudeDrag(d: number, cam: InstanceType<typeof CameraController>
   t.drag(ptr(h[0], h[1] - 60));
   breakOff(ptr(h[0], h[1] - 60));
   check("then dragged on and the second finger's touch taken by the system: back to 20, not the 12.3 of the start", t.feature.distance === 20, t.feature.distance);
+  // Dragged with the pen (or the mouse), and Undo tapped with a finger meanwhile: the finger is the first touch, but
+  // not where the drag began. (The drag was taken back to where it was when the finger came down: kept.)
+  for (const by of ["pen", "mouse"]) {
+    h = t.handle.grabPoint();
+    t.onDown?.({ isPrimary: true, pointerType: by });
+    t.down(ptr(h[0], h[1]));
+    t.drag(ptr(h[0], h[1] - 30));
+    t.onDown?.({ isPrimary: true, pointerType: "touch" });
+    t.onUp?.({ isPrimary: true, pointerType: "touch" });
+    breakOff(ptr(h[0], h[1] - 30));
+    check(`dragged with the ${by}, Undo tapped with a finger: back to 20`, t.feature.distance === 20 && !t.dragging, t.feature.distance);
+  }
   s.app.setTool(null);
 }
 {
