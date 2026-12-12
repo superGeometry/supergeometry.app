@@ -170,5 +170,11 @@ async function solidOf(tris: number[][][], id = "g") {
   const t = read(gltf([{ mesh: 0 }], { positions: pos, indices: idx }));
   const ms = performance.now() - t0;
   check("180 000 triangles: read in reasonable time", t.length === 2 * N * N && ms < 8000, `${t.length} in ${ms.toFixed(0)} ms`);
+  check("…and with the most brought in at 250 000: still read", gltfTriangles(text(JSON.stringify(gltf([{ mesh: 0 }], { positions: pos, indices: idx }))), 250000).length === 2 * N * N);
+  // More than can be brought in: refused with the number, from the file's own counts, before they are all made
+  // (a 50 MB file of three million came to some 2 GB first).
+  const t1 = performance.now();
+  const many = said(() => gltfTriangles(text(JSON.stringify(gltf([{ mesh: 0 }, { mesh: 0, translation: [1, 0, 0] }], { positions: pos, indices: idx, scenes: [{ nodes: [0, 1] }] }))), 250000));
+  check("the grid twice (360 000): refused with its number", /360,000 triangles, more than can be brought in \(up to 250,000\)/.test(many) && performance.now() - t1 < 8000, many);
 }
 done();

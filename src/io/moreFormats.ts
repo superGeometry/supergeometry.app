@@ -115,20 +115,20 @@ const COUNT: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 /**
  * A glTF model's triangles, as a mesh in millimetres with Z up: every mesh of the scene, placed as its nodes place
  * it. `bytes`: a .glb, or a .gltf with its data inside it (one that keeps its data in files beside it can't be read
- * from the one file picked).
+ * from the one file picked). `most`: past that many triangles the file is refused, with their number.
  */
-export function gltfTriangles(bytes: Uint8Array): number[][][] {
+export function gltfTriangles(bytes: Uint8Array, most = Infinity): number[][][] {
   // (A file whose parts name parts that are not there, or are not of their kind: said in words. It was told as
   // "roots is not iterable" or "Cannot read properties of undefined".)
   try {
-    return gltfRead(bytes);
+    return gltfRead(bytes, most);
   } catch (e) {
     if (e instanceof Error && e.constructor === Error) throw e;
     throw new Error("it is damaged (its parts don't fit together)");
   }
 }
 
-function gltfRead(bytes: Uint8Array): number[][][] {
+function gltfRead(bytes: Uint8Array, most: number): number[][][] {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let json: any;
   let bin: Uint8Array | null = null;
@@ -203,6 +203,9 @@ function gltfRead(bytes: Uint8Array): number[][][] {
     return out;
   };
   const tris: number[][][] = [];
+  // (Past `most`, a part's triangles are only counted, from its own count, not read: a 50 MB file of three million
+  // was made into lists of some 2 GB first, before it was refused for its size.)
+  let over = 0;
   // (Nodes are a tree; one that names a node above it as its child would go round for ever: each is visited once
   // on the way down. Deep trees are fine - a cut-off at 64 left the meshes further down out without a word.)
   const onPath = new Set<number>();
@@ -219,6 +222,12 @@ function gltfRead(bytes: Uint8Array): number[][][] {
     for (const prim of mesh?.primitives ?? []) {
       const mode = prim.mode ?? 4;
       if (mode < 4 || prim.attributes?.POSITION === undefined) continue;
+      const corners = Number(json.accessors?.[prim.indices ?? prim.attributes.POSITION]?.count) || 0;
+      const said = mode === 4 ? Math.floor(corners / 3) : Math.max(0, corners - 2);
+      if (over || tris.length + said > most) {
+        over += said;
+        continue;
+      }
       // Metres, Y up, to millimetres, Z up.
       const pts = read(prim.attributes.POSITION).map(([x, y, z]) => {
         const X = m[0] * x + m[4] * y + m[8] * z + m[12];
@@ -241,6 +250,7 @@ function gltfRead(bytes: Uint8Array): number[][][] {
   const scene = json.scenes?.[json.scene ?? 0];
   const roots: number[] = scene?.nodes ?? (json.nodes ?? []).map((_: unknown, i: number) => i).filter((i: number) => !(json.nodes as { children?: number[] }[]).some((n) => n.children?.includes(i)));
   for (const r of roots) visit(r, IDENTITY, 0);
+  if (over) throw new Error(`it has ${(tris.length + over).toLocaleString("en-US")} triangles, more than can be brought in (up to ${most.toLocaleString("en-US")}). Thin it out in a mesh program first.`);
   if (!tris.length) throw new Error("it has no triangles in it");
   return tris;
 }

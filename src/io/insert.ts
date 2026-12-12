@@ -195,7 +195,7 @@ export async function insertFile(app: AppContext): Promise<void> {
     if (ext === "glb" || ext === "gltf" || ext === "ifc") {
       app.ui.setStatus(`Reading ${file.name}…`);
       const more = await import("./moreFormats");
-      const tris = ext === "ifc" ? await (await import("./ifc")).ifcTriangles(bytes, MESH_MAX) : more.gltfTriangles(bytes);
+      const tris = ext === "ifc" ? await (await import("./ifc")).ifcTriangles(bytes, MESH_MAX) : more.gltfTriangles(bytes, MESH_MAX);
       app.ui.setStatus(null);
       if (tris.length > MESH_MAX)
         return app.ui.toast(`Could not insert ${file.name}: it has ${many(tris.length)} triangles, more than can be brought in (up to ${many(MESH_MAX)}).`, "error");
