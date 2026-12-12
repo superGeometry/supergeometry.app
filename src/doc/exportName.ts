@@ -18,6 +18,15 @@ export function fileNameOf(text: string, fallback = "Untitled"): string {
   return /^[-.\s]*$/.test(name) ? fallback : name;
 }
 
+/**
+ * A download named after the project and what it is ("Lid - parts list"): the project's name made a file name first,
+ * then `what` put after it (`join` between). (Joined first and cleaned after, a project called "???" gave
+ * "- timelapse.mp4".) `what` must be a file name already.
+ */
+export function projectFileName(project: string, what: string, join = " - "): string {
+  return `${fileNameOf(project)}${join}${what}`;
+}
+
 /** A project opened from a file: named after the file, without its ending (a file called just ".super": Untitled). */
 export function projectNameOf(file: string): string {
   return file.replace(/\.(super|tessel)$/i, "").trim() || "Untitled";

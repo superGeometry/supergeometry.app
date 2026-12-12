@@ -5,7 +5,7 @@
 // a dimension or a note to move it. Everything is saved with the project and
 // undoes like any other change. The sheet itself is made in drawingSheet.ts.
 
-import { fileNameOf } from "../doc/exportName";
+import { fileNameOf, projectFileName } from "../doc/exportName";
 import type { DimText, DrawingDim, DrawingMark, DrawingNote, DrawingOptions, ProjectDoc, ProjectInfo, ViewOrient } from "../doc/types";
 import type { ProjectedView, ViewSpec } from "../kernel/protocol";
 import { icons, type IconName } from "../ui/icons";
@@ -2048,7 +2048,7 @@ export async function openDrawing(app: AppContext, which?: string): Promise<void
   svgBtn.addEventListener("click", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${sheetOut()}`], { type: "image/svg+xml" }));
-    a.download = `${fileNameOf(`${opts().title} - drawing`)}.svg`;
+    a.download = `${projectFileName(opts().title, "drawing")}.svg`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });

@@ -44,6 +44,10 @@ check("every body hidden, nothing picked: nothing to export", exportBodies(B, []
   check("...nothing left: the fallback", fileNameOf("  ") === "Untitled" && fileNameOf("", "Drawing") === "Drawing");
   // A name of signs alone ("???", "/", "...") left a dash or dots: a file called "-.super" or "....super".
   check("a name of signs or dots alone: the fallback; a name in another script kept", fileNameOf("???") === "Untitled" && fileNameOf("...") === "Untitled" && fileNameOf(" / ") === "Untitled" && fileNameOf("箱") === "箱" && fileNameOf("A-1") === "A-1", [fileNameOf("???"), fileNameOf("..."), fileNameOf(" / ")]);
+  // A download named after the project and what it is: the name cleaned first (joined first, "???" gave "- timelapse").
+  const { projectFileName } = await import("../src/doc/exportName");
+  const got = [projectFileName("???", "timelapse"), projectFileName("Lid 1/2", "parts list"), projectFileName("...", "in AR", " "), projectFileName("Box", "3 bodies")];
+  check("downloads of a project called ???: Untitled - timelapse; Lid 1/2: Lid 1-2 - parts list", JSON.stringify(got) === JSON.stringify(["Untitled - timelapse", "Lid 1-2 - parts list", "Untitled in AR", "Box - 3 bodies"]), got);
   check("a project opened from \".super\": Untitled; from \"Box.super\": Box", projectNameOf(".super") === "Untitled" && projectNameOf("Box.super") === "Box" && projectNameOf("Old.TESSEL") === "Old");
 }
 

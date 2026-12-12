@@ -6,7 +6,7 @@
 // app open them.)
 
 import { customCount, showKeys } from "./keysWindow";
-import { fileNameOf } from "../doc/exportName";
+import { projectFileName } from "../doc/exportName";
 import { newViewName, type SavedView, type Units, type Vec3 } from "../doc/types";
 import type { DocStore } from "../doc/store";
 import { MOUSE_PRESETS, mousePreset, settings, type Settings } from "../settings";
@@ -213,7 +213,7 @@ export function setupRightColumn(ui: UI, view: Viewport, store: DocStore, onUnit
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${fileNameOf(`${store.doc.name} ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}`)}.png`;
+      a.download = `${projectFileName(store.doc.name, new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-"), " ")}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       ui.toast("Screenshot saved");
