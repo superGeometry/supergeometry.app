@@ -10,7 +10,8 @@ export interface MeshBody {
   color?: string;
 }
 
-const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
+// (Control characters left out, as in the drawing's SVG: a name with one pasted in made a file that is not XML.)
+const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
 const num = (v: number) => (Math.round(v * 1e5) / 1e5).toString();
 
 function modelXml(bodies: MeshBody[], title: string): string {

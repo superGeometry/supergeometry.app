@@ -30,4 +30,10 @@ const cen2 = z.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), cen + 4);
 const back = [...(await unzip(new Uint8Array(z))).keys()].join();
 const marked = z.readUInt16LE(6) === 0x0800 && z.readUInt16LE(cen + 8) === 0x0800 && z.readUInt16LE(cen2 + 8) === 0 && back === "Halter für Lampe.stl,Plain.stl";
 console.log(marked ? "ok  " : "FAIL", "a name beyond ASCII marked UTF-8 in the ZIP", z.readUInt16LE(6), z.readUInt16LE(cen + 8), back);
-process.exit(ok && marked ? 0 : 1);
+// A body or project name with a control character in it (pasted from somewhere): left out of the model's text, as in
+// the drawing's SVG. (Written as it was, the file was not XML a slicer reads.)
+const odd = await exportThreeMF([{ name: "Box\u0001 A\u001F", positions: r.bodies[0].positions, indices: r.bodies[0].indices }], "Test\u0007 x", step);
+const model = new TextDecoder().decode([...(await unzip(new Uint8Array(await odd.arrayBuffer()))).entries()].find(([n]) => n.endsWith(".model"))![1]);
+const clean = !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(model) && model.includes('name="Box A"') && model.includes(">Test x</metadata>");
+console.log(clean ? "ok  " : "FAIL", "control characters in a name are left out of the 3MF's text", JSON.stringify(model.slice(0, 400)));
+process.exit(ok && marked && clean ? 0 : 1);
