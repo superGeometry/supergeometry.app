@@ -338,6 +338,16 @@ function appWith(features: any[]) {
   t.up();
   const u = t.feature.plane.origin;
   check("on the front plane, its up arrow dragged 15: it goes 15 up", near(u[0], 30) && near(u[2], 25), u);
+  // Undo in the tool back to the floor: the arrows lie on the floor again, the second one moves it along Y. (They
+  // stayed standing on the front plane, and that arrow moved it not at all.)
+  t.undo();
+  const back = t.feature.plane;
+  s.app.view.rayToPlane = (x: number, y: number) => [x, y, 0];
+  t.dragging = { from: { x: 0, y: 0 }, part: { kind: "axis", i: 1 }, origin: [...back.origin], xDir: [...back.xDir] };
+  t.drag({ x: 0, y: 15 });
+  t.up();
+  const o = t.feature.plane.origin;
+  check("undone back onto the floor: its second arrow dragged 15 moves it 15 along Y", near(back.normal[2], 1) && near(o[1] - back.origin[1], 15) && near(o[2], back.origin[2]), { back, o });
 }
 
 // ---- Undo inside the tool takes back a pick: the slot waits again, nothing is made with the stand-in

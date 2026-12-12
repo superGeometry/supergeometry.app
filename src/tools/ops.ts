@@ -3641,6 +3641,11 @@ export class ImageOp extends FeatureOp<ImageFeature> {
     this.gimbal.setCenter(this.feature.plane.origin);
   }
 
+  /** Undo in the tool, or a drag taken back: the arrows on the plane the image is on again (they stayed on the other). */
+  protected restored(): void {
+    this.standGimbal();
+  }
+
   exit(): void {
     this.gimbal.dispose();
     super.exit();
