@@ -115,6 +115,22 @@ const host = (handheld: boolean) => ({
   check("Exit: left, the buttons gone", !vr.active && exits === 2 && g.document.body.children.length === 0, exits);
 }
 
+// ---- a headset: in, out, and in again
+{
+  browser.ar = false;
+  browser.asked = 0;
+  const vr = new VRMode(host(false));
+  await vr.enter();
+  await browser.active!.end();
+  await vr.enter();
+  const count = (type: string) => ((controllers[0] as any)._listeners?.[type] ?? []).length;
+  // (The browser keeps the same controller from one visit to the next: the last visit's listeners left on it ran too,
+  // so a tap on a wheel button also moved the model to where the ring was.)
+  check("the second visit: each controller listens once (trigger, grip, connect)", ["selectstart", "squeezestart", "squeezeend", "connected", "disconnected"].every((t) => count(t) === 1), ["selectstart", "squeezestart", "connected"].map(count));
+  await browser.active!.end();
+  check("left: nothing listens on the controllers", ["selectstart", "squeezestart", "connected"].every((t) => count(t) === 0) && !vr.active);
+}
+
 // ---- no WebXR in this browser
 {
   Object.defineProperty(g.navigator, "xr", { value: undefined, configurable: true, writable: true });
