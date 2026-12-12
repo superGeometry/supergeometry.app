@@ -2048,6 +2048,9 @@ export class Viewport {
     g.drawImage(this.canvas, 0, 0);
     // Sized like the app's own name at the top (scaled to the picture's pixels).
     const px = this.canvas.width / Math.max(1, this.canvas.clientWidth);
+    // The pinned measurements' values, where they are on screen. (They are page text over the view: the picture had
+    // their lines and arrows and no values.)
+    pinLabels(g, this.canvas.getBoundingClientRect(), px);
     const pad = 14 * px;
     const icon = 26 * px;
     const font = (weight: number, size: number) => `${weight} ${size * px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
@@ -2095,6 +2098,37 @@ export class Viewport {
   get sketchList(): SketchView[] {
     return this.sketches;
   }
+}
+
+/**
+ * The pinned measurements' labels shown now (page elements over the view, see PinLayer) drawn into a picture of the
+ * view: `at` is where the view is on the page, `px` the picture's pixels to the page's.
+ */
+export function pinLabels(g: CanvasRenderingContext2D, at: { left: number; top: number }, px: number): void {
+  for (const tag of document.querySelectorAll<HTMLElement>("#pins .pin")) {
+    if (tag.hidden || !tag.textContent) continue;
+    const r = tag.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const s = getComputedStyle(tag);
+    const x = (r.left - at.left) * px;
+    const y = (r.top - at.top) * px;
+    const w = r.width * px;
+    const h = r.height * px;
+    g.fillStyle = s.backgroundColor;
+    g.strokeStyle = s.borderTopColor;
+    g.lineWidth = px;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, 6 * px);
+    else g.rect(x, y, w, h);
+    g.fill();
+    g.stroke();
+    g.fillStyle = s.color;
+    g.font = `${s.fontWeight} ${parseFloat(s.fontSize) * px}px ${s.fontFamily}`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(tag.textContent, x + w / 2, y + h / 2);
+  }
+  g.textAlign = "left";
 }
 
 /** Matrix taking sketch-local (u, v, w) into world space. */
