@@ -137,6 +137,23 @@ async function solidOf(tris: number[][][], id = "g") {
   check("a GLB header with a chunk length past its end: said in words", junk.length > 0 && !/Unexpected|JSON|RangeError/.test(junk), junk);
   const empty = said(() => gltfTriangles(new Uint8Array(0)));
   check("an empty file: said in words", /isn't a glTF|damaged/.test(empty), empty);
+  // Parts that name parts not there, or not of their kind: said as damaged, not as the reader's own words.
+  const broken: [string, unknown][] = [
+    ["a view of a buffer not there", { ...j, bufferViews: j.bufferViews.map((v: object) => ({ ...v, buffer: 3 })) }],
+    ["no buffer views at all", { ...j, bufferViews: undefined }],
+    ["a scene whose nodes are not a list", { ...j, scenes: [{ nodes: 5 }] }],
+    ["a primitive that is null", { ...j, meshes: [{ primitives: [null] }] }],
+    ["data that is not base64", { ...j, buffers: [{ byteLength: 36, uri: "data:application/octet-stream;base64,@@@" }] }],
+    ["an offset before the data", { ...j, accessors: [{ ...j.accessors[0], byteOffset: -12 }, j.accessors[1]] }],
+  ];
+  for (const [name, file] of broken) {
+    const m = said(() => read(file));
+    check(`${name}: said the file is damaged`, /damaged/.test(m) && !/undefined|iterable|null|Offset|character/i.test(m), m);
+  }
+  // A count of 100 million with no data behind it: the page ran out of memory making rows of zeros.
+  const t0 = performance.now();
+  const zeros = said(() => read({ ...j, accessors: [{ componentType: 5126, count: 1e8, type: "VEC3" }, j.accessors[1]] }));
+  check("100 million points said, with no data behind them: no triangles, said at once", /no triangles/.test(zeros) && performance.now() - t0 < 1000, `${zeros} ${(performance.now() - t0).toFixed(0)} ms`);
 }
 {
   // One big mesh: a grid of 300 x 300 squares as one surface, 180 000 triangles.

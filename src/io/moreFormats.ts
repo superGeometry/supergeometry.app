@@ -118,6 +118,17 @@ const COUNT: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
  * from the one file picked).
  */
 export function gltfTriangles(bytes: Uint8Array): number[][][] {
+  // (A file whose parts name parts that are not there, or are not of their kind: said in words. It was told as
+  // "roots is not iterable" or "Cannot read properties of undefined".)
+  try {
+    return gltfRead(bytes);
+  } catch (e) {
+    if (e instanceof Error && e.constructor === Error) throw e;
+    throw new Error("it is damaged (its parts don't fit together)");
+  }
+}
+
+function gltfRead(bytes: Uint8Array): number[][][] {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let json: any;
   let bin: Uint8Array | null = null;
@@ -165,10 +176,9 @@ export function gltfTriangles(bytes: Uint8Array): number[][][] {
     const size = SIZES[a.componentType] ?? 4;
     const out: number[][] = [];
     const view = a.bufferView === undefined ? null : json.bufferViews[a.bufferView];
-    if (!view) {
-      for (let i = 0; i < a.count; i++) out.push(new Array<number>(n).fill(0));
-      return out;
-    }
+    // (No data of its own: all zeros, which make no triangle. Made row by row, a count of millions in a small file
+    // ran the page out of memory.)
+    if (!view) return out;
     const buf = buffers[view.buffer];
     const d = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const stride = view.byteStride || n * size;
